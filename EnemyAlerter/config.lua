@@ -13,28 +13,58 @@ CONFIG = {
   map_downloaded = nil,
 }
 
+-- @ref LLP 0000.000#jovisec-pda-integration — persist map download state like the original PDA trait attribute.
+CONFIG.get_map_state_entity = function(self)
+  if not world or not world.get_player then
+    return nil
+  end
+  local player = world:get_player()
+  if not player or not player.child then
+    return nil
+  end
+  return player:child("enemy_alerter_config")
+end
+
+CONFIG.set_map_downloaded = function(self, downloaded)
+  self.map_downloaded = downloaded
+  local entity = self:get_map_state_entity()
+  if entity and entity.attributes then
+    entity.attributes.map_downloaded = downloaded and 1 or 0
+  end
+end
+
+-- @ref LLP 0000.000#jovisec-pda-integration — reconstruct map download state without showing an undownloaded map.
 CONFIG.is_map_downloaded = function(self)
   if self.map_downloaded == nil then
-    self.map_downloaded = true -- for the levels without terminals to have state
-    -- check state of terminal to initialize the state
-    local level = world:get_level()
-    local linfo = level.level_info
-    local episode = linfo.episode
-    local depth = linfo.depth
-    depth = depth - 7 * (episode - 1)
-    -- attach option to download the map to all terminals off level
-    if depth > 1 and episode <= 3 then
-      for e in level:entities() do
-        if world:get_id(e) == "terminal" then
-          if e:child("event_pda_update") then
-            self.map_downloaded = false
-          else
-            self.map_downloaded = true
+    local entity = self:get_map_state_entity()
+    local persisted = entity and entity.attributes and entity.attributes.map_downloaded or nil
+    if persisted == 0 or persisted == 1 then
+      self.map_downloaded = persisted == 1
+    else
+      -- Default to not downloaded so a fresh/unknown state never displays the map.
+      self.map_downloaded = false
+      local level = world:get_level()
+      local linfo = level.level_info
+      local episode = linfo.episode
+      local depth = linfo.depth
+      depth = depth - 7 * (episode - 1)
+      -- Backward-compatible reconstruction from terminal markers for saves without the attribute.
+      if depth > 1 and episode <= 3 then
+        local has_terminal = false
+        local has_download_option = false
+        for e in level:entities() do
+          if world:get_id(e) == "terminal" then
+            has_terminal = true
+            if e:child("event_pda_update") then
+              has_download_option = true
+            end
           end
         end
+        if has_terminal and not has_download_option then
+          self.map_downloaded = true
+        end
       end
-    else
-      self.map_downloaded = false -- player must use terminal to download the map or too late episode
+      self:set_map_downloaded(self.map_downloaded)
     end
   end
   return self.map_downloaded
@@ -337,6 +367,9 @@ end
 
 register_blueprint "enemy_alerter_config" {
   flags = { EF_NOPICKUP },
+  attributes = {
+    map_downloaded = -1, -- -1 unknown, 0 not downloaded, 1 downloaded (persisted in save)
+  },
   callbacks = {
     on_activate = [=[
             function(self, player, level, param, id)
@@ -398,9 +431,21 @@ register_blueprint "event_pda_update"
     on_activate = [=[
     function( self, who, level )
       local parent  = ecs:parent( self )
+      local updates = {}
+      local current_level = world:get_level()
+      for e in current_level:entities() do
+        if world:get_id(e) == "terminal" then
+          local update = e:child("event_pda_update")
+          if update then
+            updates[#updates + 1] = update
+          end
+        end
+      end
+      for _, update in ipairs(updates) do
+        world:destroy( update )
+      end
       ui:set_hint( "{R".."Map downloaded".."}", 1001, 0 )
-      world:destroy( self )
-      CONFIG.map_downloaded = true
+      CONFIG:set_map_downloaded( true )
       ui:activate_terminal( who, parent )
     end
     ]=], --Changes updated to 1 when the option is selected on a terminal.

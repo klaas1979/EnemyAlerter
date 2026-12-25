@@ -11,11 +11,14 @@ LEVELMAP.on_enter_level = function(self, entity, reenter)
     local episode = linfo.episode
     local depth = linfo.depth
     depth = depth - 7 * (episode - 1)
+    if depth == 1 then
+        CONFIG:set_map_downloaded(false) -- player must download the map again in each episode
+    end
     -- attach option to download the map to all terminals off level
     if CONFIG:is_map_downloaded() == false then
         for e in level:entities() do
             if world:get_id(e) == "terminal" then
-                if depth > 1 and episode <= 3 then
+                if depth > 1 and episode <= 3 and not e:child("event_pda_update") then
                     e:attach("event_pda_update")
                 end
             end
