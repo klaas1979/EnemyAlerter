@@ -113,6 +113,7 @@ local EA_SETTINGS_INFO_SCREEN = {
   create_cancel_option("enemy_info_cancel"),
 }
 
+-- @ref LLP 0002.000#status-effect-estimation — independent default-on status warning toggle.
 local EA_SETTINGS_STATUS_WARNING = {
   create_boolean_setting('{RDisable} Status effect warning line', "show_status_no",
     "Disable active and newly-applied status warning lines.",

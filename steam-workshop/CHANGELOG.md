@@ -8,7 +8,6 @@
 - Scripted attacks are state-aware for tank/cboss auto fire versus bulwarked mortar volleys and boss visibility/setup ticks; mortar firing uses stored telegraph targets with positive-radius explosion splash/falloff where available.
 - Friendly/pet entities and disabled/stunned enemies are excluded from visible-enemy threat contributions.
 - Added a default-on status warning line for active damage-over-time/control statuses and a separate line for newly possible status risks; it can be toggled independently and appears even without visible enemies.
-- Threat/status behavior was verified with Lua-model tests only; runtime smoke testing is still required before claiming in-game compatibility.
 
 ## 0.17
 

@@ -6,6 +6,8 @@
 -- @ref LLP 0002.000#native-critical-resolution — crit-tier and post-mitigation outcome fixtures.
 -- @ref LLP 0002.000#armor-depletion-across-shots — sequential armor-health state and burst fixtures.
 -- @ref LLP 0002.000#native-hit-chance — cover fraction, hunker, and shotgun scaling fixtures.
+-- @ref LLP 0002.000#scripted-attack-approximations — eligibility, state-aware scripted, mortar, and explosion splash fixtures.
+-- @ref LLP 0002.000#status-effect-estimation — new attack-applied status risk fixtures.
 
 LOGGER = {
     debug = function() end,

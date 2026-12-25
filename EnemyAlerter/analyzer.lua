@@ -66,6 +66,7 @@ ANALYZER = {
         end
 
         self:sort_enemies()
+        -- @ref LLP 0002.000#status-effect-estimation — summarize active status ticks and carry armor state into shots.
         if STATUS then
             self.status_summary = STATUS:analyze(player, self.enemies, self.armor_state)
             if self.status_summary and self.status_summary.armor_state_after then
