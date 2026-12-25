@@ -24,7 +24,7 @@ This is the project entry point. It records confirmed constraints and maps the m
 ## Code map
 
 - `EnemyAlerter/main.lua` — loads modules, attaches player callbacks, handles pre-command checks, and clears alerts around selected UI callbacks.
-- `EnemyAlerter/analyzer.lua` and `EnemyAlerter/enemy.lua` — gather visible enemy data and calculate/display threat estimates. Accuracy gaps and assumptions belong with this analysis path.
+- `EnemyAlerter/analyzer.lua`, `EnemyAlerter/enemy.lua`, and `EnemyAlerter/status.lua` — gather visible enemy data, calculate/display threat estimates, and estimate active/new status effects. Accuracy gaps and assumptions belong with this analysis path.
 - `EnemyAlerter/info_alert.lua` — presents enemy information to the player.
 - `EnemyAlerter/stop_alert.lua` — detects rushing and movement hazards, then interrupts or requests confirmation.
 - `EnemyAlerter/config.lua` — settings, configuration terminal, and map-download state.
@@ -36,7 +36,7 @@ This is the project entry point. It records confirmed constraints and maps the m
 
 ## Compatibility and validation
 
-The intended target is Jupiter Hell 1.9d (public build `24355450`): the installed `jh_mac` binary logs `Jupiter Hell 1.9d`, and the Steam public branch metadata reports build `24355450`. The available source identifies an Enemy Alerter/HellOS v0.17 UI string and Workshop version 0.17; those are mod-version observations, not the game compatibility version. This repository has no automated in-game test suite; smoke-test a release against the target build before asserting compatibility.
+The intended target is Jupiter Hell 1.9d (public build `24355450`): the installed `jh_mac` binary logs `Jupiter Hell 1.9d`, and the Steam public branch metadata reports build `24355450`. The available source identifies an Enemy Alerter/HellOS v0.18 UI string; the published Workshop metadata records version 0.17 and the repository has a staged 0.18 dry-run. Those are mod-version observations, not the game compatibility version. This repository has no automated in-game test suite; smoke-test a release against the target build before asserting compatibility.
 
 - **[observed]** The locally installed Steam manifest for App 811320 reports public build ID `24355450`, last updated 2026-09-29; Steam's current public branch metadata also reports build `24355450`. The installed `jh_mac` binary logs version `1.9d` (earlier notes derived `1.9c` from a patch announcement rather than from the binary). Readable Lua game data is present in the local installation. This is the available investigation baseline.
 
@@ -59,7 +59,7 @@ Current code annotations link the main implementation paths to their feature con
 - `EnemyAlerter/main.lua`, `info_alert.lua`, and UI-opening paths in `config.lua` → LLP 0000.000 [alert lifecycle](0000.000-main-feature-contracts.spec.md#callback-and-alert-lifecycle); the unresolved freeze remains tracked in LLP 0001.
 - `EnemyAlerter/stop_alert.lua` and `config.lua` → LLP 0000.000 [action warnings](0000.000-main-feature-contracts.spec.md#action-warnings).
 - `EnemyAlerter/levelmap.lua` and `runlog.lua` → LLP 0000.000 [JoviSec PDA integration](0000.000-main-feature-contracts.spec.md#jovisec-pda-integration).
-- `EnemyAlerter/enemy.lua`, `analyzer.lua`, and the analyzer tests → LLP 0002.000 [threat model](0002.000-threat-model.spec.md).
+- `EnemyAlerter/enemy.lua`, `analyzer.lua`, and the analyzer/attack-fixture tests → LLP 0002.000 [threat model](0002.000-threat-model.spec.md).
 
 ## Open questions
 

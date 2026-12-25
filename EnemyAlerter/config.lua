@@ -5,6 +5,7 @@ nova.require "runlog"
 -- @ref LLP 0000.000#confirmed-invariants — preserve default-on info and independent warning controls.
 CONFIG = {
   show_enemy_cth = true,
+  show_status_warning = true,
   show_rushing_alert = true,
   warn_flaming_movement = true,
   warn_toxic_movement = true,
@@ -80,6 +81,16 @@ local EA_SETTINGS_INFO_SCREEN = {
     "Enable the info notification PDA with the odds to be hit.",
     "show_enemy_cth", true),
   create_cancel_option("enemy_info_cancel"),
+}
+
+local EA_SETTINGS_STATUS_WARNING = {
+  create_boolean_setting('{RDisable} Status effect warning line', "show_status_no",
+    "Disable active and newly-applied status warning lines.",
+    "show_status_warning", false),
+  create_boolean_setting('{YEnable} Status effect warning line', "show_status_yes",
+    "Enable active and newly-applied status warning lines.",
+    "show_status_warning", true),
+  create_cancel_option("status_warning_cancel"),
 }
 
 local EA_SETTINGS_RUSHING_ALERT = {
@@ -201,6 +212,9 @@ EA_SETTINGS = {
   create_static_setting_entry("Enemy info screen", "enemy_info_config",
     "Configure the enemy info screen", EA_SETTINGS_INFO_SCREEN),
 
+  create_static_setting_entry("Status effect warning", "status_warning_config",
+    "Configure active and newly-applied status warnings", EA_SETTINGS_STATUS_WARNING),
+
   create_static_setting_entry("Rushing Alert", "rushing_alert_config",
     "Configure the rushing into enemy alert", EA_SETTINGS_RUSHING_ALERT),
 
@@ -229,6 +243,7 @@ EA_SETTINGS = {
 local ALL_SETTINGS = {
   EA_SETTINGS,
   EA_SETTINGS_INFO_SCREEN,
+  EA_SETTINGS_STATUS_WARNING,
   EA_SETTINGS_RUSHING_ALERT,
   EA_SETTINGS_FLAMING_ALERT,
   EA_SETTINGS_TOXIC_ALERT,
@@ -259,7 +274,7 @@ EA_TERMINAL = {
   -- @return A table representing the terminal list.
   create_terminal_list = function(self, options, config)
     local terminal_list = {
-      title = 'Enemy Alerter PDA - HellOS v0.17',
+      title = 'Enemy Alerter PDA - HellOS v0.18',
       size = coord(56, 0),
       fsize = 18,
     }

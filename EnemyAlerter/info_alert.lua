@@ -48,16 +48,35 @@ INFO_ALERT = {
     self.title = ""
     self.content = ""
 
-    if self.config.show_enemy_cth and self.analyzer:will_level_up() == false and self.analyzer:visible_enemies() > 0 then
-      local result = self:create_content_odds()
-      if self.rounds_shown <= 3 then
-        self:create_long_title()
-        self:add_damage_lines(result, self.add_dmg_line_long)
+    local show_enemies = self.config.show_enemy_cth and self.analyzer:visible_enemies() > 0
+    local status_summary = nil
+    if self.config.show_status_warning then
+      status_summary = self.analyzer.status_summary
+    end
+    local show_status = status_summary and (status_summary.has_active or status_summary.has_new)
+
+    -- @ref LLP 0002.000#status-effect-estimation — status lines obey the level-up guard and can show without enemies.
+    if self.analyzer:will_level_up() == false and (show_enemies or show_status) then
+      if show_enemies then
+        local result = self:create_content_odds()
+        if self.rounds_shown <= 3 then
+          self:create_long_title()
+          self:add_damage_lines(result, self.add_dmg_line_long)
+        else
+          self:create_short_title()
+          self:add_damage_lines(result, self.add_dmg_line_short)
+        end
+        self:set_shown_alert()
       else
-        self:create_short_title()
-        self:add_damage_lines(result, self.add_dmg_line_short)
+        self.title = "Status"
+        self.size_x = self.title:len() + 2
       end
-      self:set_shown_alert()
+      if show_status then
+        self:add_status_lines(status_summary)
+      end
+      if self.analyzer.unsupported_count and self.analyzer.unsupported_count > 0 then
+        self:add_status_lines({ new_line = "Unsupported attack(s): " .. self.analyzer.unsupported_count })
+      end
       ui:alert {
         id = self.id,
         title = self.title,
@@ -67,6 +86,17 @@ INFO_ALERT = {
         position = ivec2(1, 20),
         modal = false,
       }
+    end
+  end,
+
+  add_status_lines = function(self, status_summary)
+    local lines = {}
+    if status_summary.line then table.insert(lines, status_summary.line) end
+    if status_summary.new_line then table.insert(lines, status_summary.new_line) end
+    for _, line in ipairs(lines) do
+      if string.len(self.content) > 0 then self.content = self.content .. "\n" end
+      self.content = self.content .. line
+      self:calculate_size_x(line)
     end
   end,
 
@@ -129,51 +159,53 @@ INFO_ALERT = {
 
   add_damage_lines = function(self, result, format_function)
     if result.die then
-      format_function(self, result.die.odd, result.die.damage, "DIE", "R")
+      format_function(self, result.die.odd, result.die.damage, "DIE", "R", result.die.approx)
     end
     if result.health75 then
       format_function(self, result.health75.odd, result.health75.damage,
-        "3/4", "Y")
+        "3/4", "Y", result.health75.approx)
     end
     if result.health50 then
       format_function(self, result.health50.odd, result.health50.damage,
-        "1/2", "Y")
+        "1/2", "Y", result.health50.approx)
     end
     if result.health25 then
       format_function(self, result.health25.odd, result.health25.damage,
-        "1/4")
+        "1/4", nil, result.health25.approx)
     end
     if result.health10 then
       format_function(self, result.health10.odd, result.health10.damage,
-        "/10")
+        "/10", nil, result.health10.approx)
     end
     if result.other then
       format_function(self, result.other.odd, result.other.damage,
-        "Atk")
+        "Atk", nil, result.other.approx)
     end
   end,
-  add_dmg_line_long = function(self, odd, damage, text, color)
+  add_dmg_line_long = function(self, odd, damage, text, color, approx)
+    local prefix = approx and "~" or ""
     local line = ""
     if text and color then
-      line = string.format("{%s%s} %.f%% %i", color, text, odd, damage)
+      line = string.format("{%s%s} %.f%% %s%i", color, text, odd, prefix, damage)
     elseif text then
-      line = string.format("%s %.f%% %i", text, odd, damage)
+      line = string.format("%s %.f%% %s%i", text, odd, prefix, damage)
     else
-      line = string.format("%.f%% %i", odd, damage)
+      line = string.format("%.f%% %s%i", odd, prefix, damage)
     end
     self:calculate_size_x(line)
     if string.len(self.content) > 0 then self.content = self.content .. "\n" end
     self.content = self.content .. line
   end,
 
-  add_dmg_line_short = function(self, odd, damage, text, color)
+  add_dmg_line_short = function(self, odd, damage, text, color, approx)
+    local prefix = approx and "~" or ""
     local line = ""
     if text and color then
-      line = string.format("{%s%s} %.f%%", color, text, odd)
+      line = string.format("{%s%s} %s%.f%%", color, text, prefix, odd)
     elseif text then
-      line = string.format("%s %.f%%", text, odd)
+      line = string.format("%s %s%.f%%", text, prefix, odd)
     else
-      line = string.format("%.f%%", odd)
+      line = string.format("%s%.f%%", prefix, odd)
     end
     self:calculate_size_x(line)
     if string.len(self.content) > 0 then self.content = self.content .. "\n" end

@@ -49,6 +49,27 @@ ANALYZER.chances = {}
 ANALYZER:calculate_odds()
 assert(#ANALYZER.damage_odds == 0, "no attacks must produce no positive-damage outcome")
 
+-- @ref LLP 0002.000#native-critical-resolution — convolve per-shot hit/crit/mitigation outcomes including zero.
+ANALYZER.chances = {
+    { outcomes = {
+        { chance = 0.5, damage = 0 },
+        { chance = 0.25, damage = 6 },
+        { chance = 0.25, damage = 16 },
+    } },
+}
+ANALYZER:calculate_odds()
+approx(probability_for(6), 0.25, "non-crit post-mitigation outcome probability")
+approx(probability_for(16), 0.25, "crit post-mitigation outcome probability")
+approx(probability_for(0), 0, "zero-damage outcome is excluded from positive damage_odds")
+
+ANALYZER.chances = {
+    { outcomes = { { chance = 0.5, damage = 0 }, { chance = 0.5, damage = 10 } } },
+    { outcomes = { { chance = 0.5, damage = 0 }, { chance = 0.5, damage = 10 } } },
+}
+ANALYZER:calculate_odds()
+approx(probability_for(10), 0.5, "one of two equal weighted outcomes")
+approx(probability_for(20), 0.25, "both equal weighted outcomes")
+
 ANALYZER.prev_xp = 0
 ANALYZER.current_xp = 99
 ANALYZER.prev_progression_multiplier = 0.5

@@ -16,21 +16,20 @@
 
 	The plugin is very useful for people moving too fast and being shot at. It helps a lot on the steam deck where enemies are sometimes hard to make out.
 
-	The algorithm to calculate the chance to hit (CTH) is derived from the 'Jupiter Hell guide - (updated: September 2022 - Sylph)', the help documentation and the Jupiter Hell Fandom WIKI.
-	It calculates the CTH of each shot for the weapon range, then multiplies it with the cover, the cover mod and the dodge value, adding the accuracy of the enemy to this value. Shotguns
-	have a CTH of 100% and the damage is reduced by distance, no cover or dodge is used. The odds are then a calculation of all combiniations of those CTH. No guarantee for correctness.
+	The threat estimate uses the game's effective attributes and a statically derived native resolution model: weapon range/accuracy/evasion/cover factors, critical tiers and crit defence, typed damage protection (armor, resistance, damage modifiers, gate/min damage), and sequential armor depletion across shots. Shotgun/spread and scripted attacks use clearly marked approximations (`~`); scripted mortar volleys use stored telegraph targets with decoded explosion radius/falloff where available, and unknown scripted attacks are reported as unsupported.
+
+	A default-on status line estimates active damage-over-time/control statuses for the next action window and lists newly possible attack-applied status risks separately. It has its own configuration switch and can appear even with no visible enemies or when enemy info is disabled.
+
+	Friendly/pet entities and disabled/stunned enemies are excluded from threat odds.
 
 	Other features:
 	- Confirmation dialog to move onto a flaming tile.
 	- Confirmation dialog to move into a toxic cloud.
-	- Integration wiht Jovisec PDA mod
+	- Integration with Jovisec PDA mod
 
 	All features can be disabled, useful to disable toxic cloud or flaming tile confirmation dialog if immunity is present.
 
-	TODO:
-	- take armor into account for damage
-	- take other damage like bleeding, fire and poison into account
-	- calculate crit chances and crit damage for info screen"
+	Verification is based on static game-data/local-binary analysis and Lua-model tests only; runtime behavior has not been smoke-tested in-game. Approximate/unsupported paths are labelled in the UI and documentation. No guarantee for correctness."
 	"changenote"		"Version 0.17
 - Fixed a freeze when the enemy info alert appeared on the same turn as another game window such as a terminal, station, configuration or confirmation dialog; the info alert is now cleared and suppressed before those windows open.
 - The enemy info alert now also refreshes after shooting or using items when no other UI opens."

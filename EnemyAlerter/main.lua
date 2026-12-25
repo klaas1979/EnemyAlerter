@@ -3,6 +3,7 @@ nova.require "config"
 nova.require "enemy"
 nova.require "info_alert"
 nova.require "logger"
+nova.require "status"
 nova.require "stop_alert"
 
 -- set the logging level
@@ -16,10 +17,12 @@ INFO_ALERT:install_ui_guard()
 NOTES: game will freeze if the INFO_ALERT is shown and a ui:terminal or another ui:alert is shown
 
 TODOs:
-- check if evasion is calculated correctly taking negative armor modifications into account
-- check fiends and other demons attacks > no attack shown, but ranged attack executed
-- include armor and resistances into damage calculation
-- include round status effects into damage calculation and warnings
+- effective evasion/armor/resistance, armor depletion, crits, and damage-type protection are covered by Lua model fixtures; weapon armor_damage lookup binding is statically confirmed (LLP 0002.000)
+- scripted callback families are mapped with state-aware auto/bulwarked handling and mortar explosion splash approximations; exact map geometry/cone/ray cover parity and negative-radius explosions remain approximate (LLP 0002.000)
+- status tick phase/window assumptions are documented and fixture-tested with the conservative 100 ms action window; slowed-action window scaling remains approximate (LLP 0002.000)
+- remaining static/model gaps: exact normal cover-ray geometry, shotgun cone enumeration, beam/rail/overkill branch scope, and status timer phase (LLP 0002.000)
+
+Multi-weapon/demon ranged attacks, default shot counts, effective attributes, and the statically traced native hit/damage/crit/armor/resistance pipeline are handled in enemy.lua/analyzer.lua; in-game check pending (LLP 0002.000).
 --]]
 
 EA_MAIN = {}

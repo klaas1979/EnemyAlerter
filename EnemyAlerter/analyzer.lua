@@ -33,6 +33,9 @@ ANALYZER = {
     current_xp = 0,
     prev_progression_multiplier = 1.0,
     progression_multiplier = 1.0,
+    armor_state = nil,
+    status_summary = nil,
+    unsupported_count = 0,
 
     --- Initializes the analyzer by resetting values and gathering enemy data.
     initialize = function(self)
@@ -46,17 +49,31 @@ ANALYZER = {
         self.progression_multiplier = player.progression.multiplier or 1.0
         self.current_xp = player.progression.experience
         ENEMY:initialize()
+        self.armor_state = ENEMY:initial_armor_state()
+        self.unsupported_count = 0
 
 ---@diagnostic disable-next-line: undefined-field
         for e in ENEMY.level:targets(player, 14) do
-            if e.data and e.data.ai then
+            -- @ref LLP 0002.000#scripted-attack-approximations — filter friendly/pet and disabled/stunned AI.
+            if ENEMY:is_eligible(e) then
                 local data = ENEMY:analyze(e)
                 table.insert(self.enemies, data)
+                if data.unsupported then
+                    self.unsupported_count = self.unsupported_count + 1
+                end
                 LOGGER:debug("Created " .. data:tostring())
             end
         end
 
         self:sort_enemies()
+        if STATUS then
+            self.status_summary = STATUS:analyze(player, self.enemies, self.armor_state)
+            if self.status_summary and self.status_summary.armor_state_after then
+                self.armor_state = self.status_summary.armor_state_after
+            end
+        else
+            self.status_summary = nil
+        end
         self:create_chances()
         self:calculate_odds()
     end,
@@ -88,11 +105,17 @@ ANALYZER = {
     end,
 
     --- Creates a list of chances based on enemy data.
+    -- @ref LLP 0002.000#native-critical-resolution — preserve per-shot mitigated damage outcomes.
     create_chances = function(self)
         for _, enemy_data in pairs(self.enemies) do
-            if enemy_data.shots and enemy_data.damage then
+            if enemy_data.shots and (enemy_data.outcomes or enemy_data.damage) then
                 for _ = 1, enemy_data.shots do
-                    table.insert(self.chances, { chance_to_hit = enemy_data.chance_to_hit, damage = enemy_data.damage })
+                    table.insert(self.chances, {
+                        chance_to_hit = enemy_data.chance_to_hit,
+                        damage = enemy_data.damage,
+                        outcomes = enemy_data.outcomes,
+                        enemy_data = enemy_data,
+                    })
                 end
             end
         end
@@ -127,27 +150,134 @@ ANALYZER = {
     -- @ref LLP 0002.000#probability-and-performance-contract — preserve mass and merge equivalent damage states.
     calculate_odds = function(self)
         local distribution = { [0] = 1.0 }
+        local has_stateful = false
+        local has_approximate = false
         for _, shot in ipairs(self.chances) do
-            local chance_to_hit = math.max(0, math.min(100, shot.chance_to_hit or 0)) / 100
-            local shot_damage = math.max(0, math.floor(shot.damage or 0))
-            local next_distribution = {}
-
-            for total_damage, probability in pairs(distribution) do
-                local miss_damage = total_damage
-                next_distribution[miss_damage] = (next_distribution[miss_damage] or 0) +
-                    probability * (1 - chance_to_hit)
-
-                local hit_damage = total_damage + shot_damage
-                next_distribution[hit_damage] = (next_distribution[hit_damage] or 0) +
-                    probability * chance_to_hit
+            if shot.enemy_data and shot.enemy_data.approximate then
+                has_approximate = true
+                break
             end
-            distribution = next_distribution
+        end
+        if ENEMY and ENEMY.shot_outcomes_for_armor then
+            for _, shot in ipairs(self.chances) do
+                if shot.enemy_data and shot.enemy_data.raw_tiers then
+                    has_stateful = true
+                    break
+                end
+            end
+        end
+
+        if has_stateful then
+            -- @ref LLP 0002.000#armor-depletion-across-shots — sequence shots with shared armor health state.
+            local initial_armor = self.armor_state
+            if not initial_armor then
+                initial_armor = ENEMY:initial_armor_state()
+            end
+            local states = {
+                { total = 0, armor = initial_armor, probability = 1.0 },
+            }
+            for _, shot in ipairs(self.chances) do
+                local next_states = {}
+                local stateful_shot = shot.enemy_data and shot.enemy_data.raw_tiers
+                for _, entry in ipairs(states) do
+                    if stateful_shot then
+                        local events = ENEMY:shot_outcomes_for_armor(shot.enemy_data, entry.armor)
+                        for _, event in ipairs(events) do
+                            local chance = event.chance or 0
+                            if chance > 0 then
+                                local total = entry.total + math.max(0, math.floor(event.damage or 0))
+                                local armor = event.armor_state or entry.armor
+                                local key = ENEMY:armor_state_key(armor) .. "|" .. tostring(total)
+                                local target = next_states[key]
+                                if not target then
+                                    target = { total = total, armor = armor, probability = 0 }
+                                    next_states[key] = target
+                                end
+                                target.probability = target.probability + entry.probability * chance
+                            end
+                        end
+                    else
+                        local outcomes = shot.outcomes
+                        if not outcomes then
+                            local chance = math.max(0, math.min(100, shot.chance_to_hit or 0)) / 100
+                            local damage = math.max(0, math.floor(shot.damage or 0))
+                            outcomes = {}
+                            if 1 - chance > 0 then
+                                table.insert(outcomes, { damage = 0, chance = 1 - chance })
+                            end
+                            if chance > 0 then
+                                table.insert(outcomes, { damage = damage, chance = chance })
+                            end
+                        end
+                        for _, outcome in ipairs(outcomes) do
+                            local chance = outcome.chance or 0
+                            if chance > 0 then
+                                local total = entry.total + math.max(0, math.floor(outcome.damage or 0))
+                                local armor = entry.armor
+                                local key = ENEMY:armor_state_key(armor) .. "|" .. tostring(total)
+                                local target = next_states[key]
+                                if not target then
+                                    target = { total = total, armor = armor, probability = 0 }
+                                    next_states[key] = target
+                                end
+                                target.probability = target.probability + entry.probability * chance
+                            end
+                        end
+                    end
+                end
+                local keys = {}
+                for key in pairs(next_states) do
+                    table.insert(keys, key)
+                end
+                table.sort(keys)
+                states = {}
+                for _, key in ipairs(keys) do
+                    if next_states[key].probability > 0 then
+                        table.insert(states, next_states[key])
+                    end
+                end
+            end
+            distribution = {}
+            for _, entry in ipairs(states) do
+                distribution[entry.total] = (distribution[entry.total] or 0) + entry.probability
+            end
+        else
+            for _, shot in ipairs(self.chances) do
+                local next_distribution = {}
+                if shot.outcomes then
+                    -- @ref LLP 0002.000#native-critical-resolution — convolve native hit/crit/armor outcomes including zero.
+                    for total_damage, probability in pairs(distribution) do
+                        for _, outcome in ipairs(shot.outcomes) do
+                            local chance = outcome.chance or 0
+                            if chance > 0 then
+                                local outcome_damage = total_damage + math.max(0, math.floor(outcome.damage or 0))
+                                next_distribution[outcome_damage] = (next_distribution[outcome_damage] or 0) +
+                                    probability * chance
+                            end
+                        end
+                    end
+                else
+                    local chance_to_hit = math.max(0, math.min(100, shot.chance_to_hit or 0)) / 100
+                    local shot_damage = math.max(0, math.floor(shot.damage or 0))
+                    for total_damage, probability in pairs(distribution) do
+                        local miss_damage = total_damage
+                        next_distribution[miss_damage] = (next_distribution[miss_damage] or 0) +
+                            probability * (1 - chance_to_hit)
+
+                        local hit_damage = total_damage + shot_damage
+                        next_distribution[hit_damage] = (next_distribution[hit_damage] or 0) +
+                            probability * chance_to_hit
+                    end
+                end
+                distribution = next_distribution
+            end
         end
 
         self.damage_odds = {}
         for damage, probability in pairs(distribution) do
             if damage > 0 and probability > 0 then
-                table.insert(self.damage_odds, { odd = probability * 100, damage = damage })
+                -- @ref LLP 0002.000#scripted-attack-approximations — mark bands affected by approximate attacks.
+                table.insert(self.damage_odds, { odd = probability * 100, damage = damage, approx = has_approximate })
             end
         end
 
