@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+<!-- Add user-facing changes here before the next release. -->
+
+## 0.18
+
 - Fixed the PDA map appearing before it was downloaded: the download state now resets at the start of each episode, persists across save/load in the player's Enemy Alerter config entity, and defaults safely when no terminal state is available. Downloading the map also removes the download option from all terminals on the level.
 - Enemy damage odds now account for effective game attributes, damage types, criticals, armor, resistances, rounding, and sequential armor depletion across shots.
 - Shotgun/spread, cover penetration, and scripted enemy attacks are handled as clearly marked approximations (`~`); unknown scripted attacks are reported as unsupported instead of exact.

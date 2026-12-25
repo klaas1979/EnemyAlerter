@@ -16,7 +16,7 @@ Many thanks to <https://github.com/cpiod/JH-JoviSec-PDA> for the Map and action 
 
 ## Development notes
 
-`build/cp_mod.sh` syncs repository Lua files into the local Steam test installation's `mods/EnemyAlerter/` directory and leaves its local-only `enemy_data.lua` untouched. For Workshop releases, edit the `Unreleased` section in `steam-workshop/CHANGELOG.md`, then preview with `build/publish_workshop.sh --version 0.18`; this stages repository Lua files and creates a local VDF without uploading. After reviewing the staged mod and generated VDF under ignored `.release/`, explicitly upload with `STEAM_ACCOUNT=your-account build/publish_workshop.sh --version 0.18 --publish`. SteamCMD prompts for the password and Steam Guard code; no credentials file or password command-line argument is used. Successful uploads promote the notes into the changelog and update `changenote` in the tracked VDF. See [LLP 0000.001](llp/0000.001-workshop-release.spec.md) for safeguards and limitations. A release upload is not an in-game compatibility test.
+`build/cp_mod.sh` syncs repository Lua files into the local Steam test installation's `mods/EnemyAlerter/` directory and leaves its local-only `enemy_data.lua` untouched. For Workshop releases, edit the `Unreleased` section in `steam-workshop/CHANGELOG.md`, then preview with `build/publish_workshop.sh --version <next-version>`; this stages repository Lua files and creates a local VDF without uploading. After reviewing the staged mod and generated VDF under ignored `.release/`, explicitly upload with `STEAM_ACCOUNT=your-account build/publish_workshop.sh --version <next-version> --publish`. SteamCMD prompts for the password and Steam Guard code; no credentials file or password command-line argument is used. Successful uploads promote the notes into the changelog and update `changenote` in the tracked VDF. See [LLP 0000.001](llp/0000.001-workshop-release.spec.md) for safeguards and limitations. A release upload is not an in-game compatibility test.
 
 No automated game-runtime test suite is present in this repository. The LLP corpus can be checked with:
 
@@ -37,8 +37,8 @@ lua tests/test_ui_layer_model.lua
 python3 tests/test_release_workshop.py
 ```
 
-The UI-layer model is not an in-game test; see its header and LLP 0001 for its evidence limits.
+The UI-layer model and the other Lua regression fixtures are repository-internal tests, not in-game tests. The project will not maintain a separate external or game-runtime test suite; see LLP 0001 and LLP 0002 for the limits of those tests.
 
-The threat/status calculations and performance checks are Lua-model/static-analysis tests only. They do not replace a Jupiter Hell runtime smoke test; unsupported scripted attacks and approximate geometry are marked accordingly in the UI/LLP documents.
+Threat/status calculations and performance checks are Lua-model/static-analysis tests only. They do not establish Jupiter Hell runtime compatibility; unsupported scripted attacks and approximate geometry are marked accordingly in the UI/LLP documents.
 
-Changes that affect runtime behavior should also be smoke-tested in Jupiter Hell before claiming compatibility.
+Do not describe runtime behavior as tested or verified unless it was actually observed in Jupiter Hell. The planned project test suite is internal-only.

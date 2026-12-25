@@ -54,33 +54,30 @@ The readable Lua files in the installed game are useful for current weapon/enemy
 
 ## TODO and recommended implementation sequence
 
-The maintainer wants ongoing code development to be AI-assisted. Treat AI-generated code as a proposal that must pass the evidence and acceptance gates below; do not replace the whole analyzer in one unvalidated rewrite. Keep the freeze work (LLP 0001) separate from the attack-model work so a UI regression is not obscured by calculation changes.
+The maintainer wants ongoing code development to be AI-assisted. Treat AI-generated code as a proposal that must pass the evidence and acceptance gates below; do not replace the whole analyzer in one unvalidated rewrite. Keep any future freeze recurrence work (LLP 0001) separate from the attack-model work so a UI regression is not obscured by calculation changes.
 
 The companion [Threat model specification](0002.000-threat-model.spec.md) is the proposed contract for inputs, output semantics, scope, performance evidence, and calculation tests. This research document remains the evidence ledger: update the specification only when assumptions have an identified source or are explicitly accepted as approximations.
 
-### P0 — Make the freeze fix reliable
+### P0 — Freeze (fixed per maintainer; reopen if it recurs)
 
-- [ ] Record the remaining reproducer, exact JH build, active mod list, Enemy Alerter settings, action sequence, and menu that hangs. The maintainer confirms the bug remains, but this occurrence's exact trigger is not yet captured.
-- [ ] Locate an authorized Jupiter Hell C++ engine source tree, if one is available. The installed `jh_mac` binary has been statically inspected with local authorization for the UI-layer model, but this does not provide recoverable original source. Before further analysis/decompilation, verify the applicable license/terms and authorization; then trace remaining native UI/alert/terminal/level-up paths alongside Lua callbacks. Keep proprietary source and decompiler output out of this repository.
-- [ ] Trace callback order and UI calls around `on_pre_command`, `on_action`, `on_terminal_activate`, `on_station_activate`, level-up, `INFO_ALERT`, and the rushing alert for each failing scenario.
-- [ ] Choose a lifecycle fix from observed ordering; explicitly cover UI paths that do not invoke the currently handled callbacks. Avoid relying on an unverified one-shot flag or requiring the player to disable enemy information each run.
-- [ ] Add callback/state regression tests, then test terminal, station, first-level configuration, use/activate, level-up, and overlapping alerts in-game with the info setting enabled.
-- [ ] Acceptance: no freeze or blocked input in the reproduced cases; enemy information still appears on ordinary safe actions; rushing and hazard warnings retain their independent settings.
+- [x] Implement the shared `ui.terminal`/`ui.confirm` guard and internal layer-model scenarios for uncovered UI-open paths.
+- [x] Maintainer reports the freeze has not recurred since the guard and considers it fixed. If it recurs, reopen LLP 0001 and capture the action/menu sequence, JH build, mod list, and settings.
+- Repository scope is internal Lua/model tests only; no external or game-runtime regression suite will be built. Do not describe the model as an in-game test or claim runtime verification.
 
 P0 progress (2026-12-25):
 
 - The installed `jh_mac` binary logs Jupiter Hell `1.9d` (Steam manifest build `24355450`, last updated 2026-09-29); no C++ source tree was found locally. The symbol-bearing binary was inspected with local authorization; only functional observations are recorded in this repository and disassembly stayed outside it.
-- The exact maintainer reproducer is still not captured. The binary/Lua layer reconstruction in LLP 0001 identifies uncovered terminal-open paths (`on_move`/`on_enter`/`on_enter_level` handlers calling `ui:terminal()`) as candidate deterministic reproducers; in-game confirmation is still pending.
+- The exact failing reproducer was never captured. The binary/Lua layer reconstruction in LLP 0001 identified uncovered terminal-open paths (`on_move`/`on_enter`/`on_enter_level` handlers calling `ui:terminal()`). The maintainer reports no recurrence after the guard and considers the issue fixed; reopen only if it happens again.
 - `--console` (ASCII interface) starts from a shadow copy of the installation. A direct launch currently fails in dyld because the installed `SDL3.framework` lacks the `Versions/A` layout the binary references; do not modify the Steam installation for this, stage a test copy instead.
-- A standalone layer-model test was added at `tests/test_ui_layer_model.lua`; it is model-only and does not replace the in-game regression.
-- Fix candidate for the terminal-order deadlock: `INFO_ALERT:install_ui_guard()` wraps `ui.terminal`/`ui.confirm` to clear/suppress the info alert before those UIs open (see LLP 0001 evidence); redundant old suppression call sites were removed, model scenarios pass, in-game verification still pending.
+- A standalone layer-model test was added at `tests/test_ui_layer_model.lua`; it is model-only, not a game-runtime test. The maintainer has decided no separate runtime test suite will be built.
+- Implemented terminal-order guard: `INFO_ALERT:install_ui_guard()` wraps `ui.terminal`/`ui.confirm` to clear/suppress the info alert before those UIs open (see LLP 0001 evidence); redundant old suppression call sites were removed and internal model scenarios pass. The maintainer considers the freeze fixed based on non-recurrence; no separate runtime test is planned.
 
 ### P1 — Establish attack and game-data coverage
 
 - [ ] Inventory weapon-backed and scripted enemy attacks from the installed Lua data, including multiple weapons, mortar/area attacks, melee, charged/boss attacks, secondary effects, and runtime weapon/attribute changes.
 - [ ] For every supported attack, record how the mod obtains target, range, attack count, accuracy inputs, damage type, critical/effect data, and any randomness. Mark unsupported or uncertain patterns explicitly.
 - [x] Audit the documented mod API for methods/attributes exposing effective weapon, armor, resistance, attack state, and attack resolution; do not assume blueprint fields equal runtime-resolved values.
-- [x] Confirm whether authorized native engine source is actually available. The installed application has no readable C/C++ source; authorized local static binary observation was used, and in-game measurements are explicitly out of scope for this session rather than claimed as parity.
+- [x] Confirm whether authorized native engine source is actually available. The installed application has no readable C/C++ source; authorized local static binary observation was used. Game-runtime measurements are out of scope by maintainer direction and are not claimed as parity.
 
 P1 progress (2026-12-25):
 
@@ -94,7 +91,7 @@ P1 progress (2026-12-25):
 - [x] Write a calculation spec for hit chance and shot patterns from observed game behavior before changing formulas. Include range falloff, cover/hunker, evasion, enemy/weapon accuracy, shotgun behavior, and rounding order.
 - [x] Model base damage, damage type, criticals, armor value/depletion, typed resistances, damage modifiers, and player status effects in the order the game applies them.
 - [x] Decide how to represent damage-over-time, status application, area/secondary effects, and scripted attacks; provide distributions or clearly labeled bounds where exact resolution is not supportable.
-- [ ] Compare each supported path against controlled game cases on the recorded build. Keep estimates labeled as unverified until the cases agree within an explicit tolerance. (Explicitly out of scope: maintainer instructed Lua-model/static verification only, never in-game.)
+- Controlled Jupiter Hell comparisons are out of scope per maintainer direction. Keep all estimates labeled as model/static and unverified for runtime behavior.
 
 P2 progress (2026-12-25):
 
@@ -102,7 +99,7 @@ P2 progress (2026-12-25):
 - Evasion source review confirms the mod reads the aggregate evasion attribute while armor modifies dodge gain/cap; binary inspection confirms the native targeting path queries effective `evasion` through the same attribute aggregator.
 - Captured native-pipeline observations for the next increment: effective damage composition, crit-defence/crit-damage handling, armor/resistance lookup structure, and range falloff. Their order and rounding still need to be specified and tested before replacing the current hit/damage approximation.
 - The maintainer confirmed the model decisions in LLP 0002.000 (horizon, eligibility, effective attributes, post-mitigation distribution, crit outcomes, scripted approximations with `~`, status-line/warning behavior, and static-only verification for this session).
-- Implemented and fixture-tested the static native hit/damage/crit/armor/resistance increment: effective attack composition and shot/range inputs, melee/ranged base hit factors, crit tier distribution and crit defence, damage-type protection defaults/overrides, mitigation order/rounding, and post-mitigation outcome convolution including miss probability. Documented remaining approximations (shotgun/spread, cover-ray/overkill, per-piece armor durability and depletion, scripted/status paths) in LLP 0002.000; in-game verification remains deferred.
+- Implemented and fixture-tested the static native hit/damage/crit/armor/resistance increment: effective attack composition and shot/range inputs, melee/ranged base hit factors, crit tier distribution and crit defence, damage-type protection defaults/overrides, mitigation order/rounding, and post-mitigation outcome convolution including miss probability. Documented remaining approximations (shotgun/spread, cover-ray/overkill, per-piece armor durability and depletion, scripted/status paths) in LLP 0002.000; game-runtime verification is not planned.
 - Implemented the next armor-state increment: damage_armor health reduction model, slot-based degrading armor scaling, non-permanent armor destruction versus permanent zero-armor state, and sequence-aware shared armor-state convolution across shots in `ANALYZER:calculate_odds` so later burst shots use depleted armor. Tests cover depletion (`6+7+8=21`), permanent/non-permanent zero-health behavior, and armor-damage-zero types. Exact weapon `armor_damage` modifier binding and cross-enemy turn ordering remain inferred/approximate.
 - Implemented the next hit-resolution increment: corrected cover units to the Lua API's `0..1` fraction, modeled hunker `cover_mod` as `cover + (1-cover)*cover_mod/100`, added the observed spread/shotgun targeting scaling (`trunc(100 * entry * range)` hit chance and `trunc(base_damage * entry * range)` damage) with the cover/`cover_mult` entry approximation, and routed shotgun outcomes through critical tiers, protection mitigation, and shared armor depletion. Exact cone/obstacle area accumulation, normal-shot cover-ray probability, overkill, and beam/rail penetration remain unresolved.
 - Implemented status estimation and alert integration: `EnemyAlerter/status.lua`, `ANALYZER.status_summary`, effective weapon `slevel`/affinity/resistance new-status risks, active DOT tick/decay/cap/resistance rules, status-only info alert activation, separate `New:` line, default-on `show_status_warning` config toggle, and level-up guard. Tests: `tests/test_status.lua` plus status-risk fixtures in `tests/test_enemy.lua`. Tick phase uses an inferred 100 ms base-action window; active tick armor damage now flows through `damage_armor` and into the analyzer armor snapshot.
@@ -114,29 +111,28 @@ P2 progress (2026-12-25):
 ### P3 — Keep the computation fast and testable
 
 - [x] Preserve a sparse dynamic-programming/convolution approach that merges equal damage states; do not return to full hit/miss subset enumeration. The current incremental recurrence avoids the power set, but its state count can still grow with distinct damage totals.
-- [ ] Profile realistic and worst-case visible-enemy/shot sets in the game. Add benchmarks before adding caching or approximations; optimize only measured hot paths. (Added Lua-model benchmark `tests/test_performance.lua`: 40 shots, 425 bands, ~3 ms, mass conserved; in-game profiling not performed.)
+- Internal Lua-model benchmark exists (`tests/test_performance.lua`: 40 shots, 425 bands, ~3 ms, mass conserved). Game-frame profiling and gameplay-budget claims are out of scope; do not infer game performance from this benchmark.
 - [x] Add deterministic tests for zero/one/many shots, mixed damages, repeated shot profiles, 0%/100% and clamped chances, fractional/rounded damage, zero-damage outcomes, and probability conservation including the no-damage outcome.
-- [ ] Add model tests for armor/resist/critical/status combinations and attack-pattern fixtures. Keep unit tests independent of the game engine and add in-game integration cases for native behavior.
-- [ ] Acceptance: probability mass is conserved, outputs match the spec/reference vectors, unsupported states are explicit, and measured update cost remains within a documented gameplay budget.
+- [x] Add and maintain repository-internal fixtures for armor/resist/critical/status combinations and the supported attack-pattern approximations. Keep unit tests independent of the game engine.
+- Internal acceptance is probability-mass conservation, expected model fixture outputs, explicit unsupported states, and internal benchmark results; no gameplay-frame budget is claimed.
 
 ### P4 — Integrate and release safely
 
-- [x] Preserve JoviSec PDA integration and its single trait-slot constraint; preserve independently configurable rushing, flame, and toxic warnings. (Code paths untouched; Lua/UI model tests pass; in-game matrix remains separate below.)
-- [ ] Test the default configuration and all relevant UI/settings combinations in Jupiter Hell 1.9d / public build `24355450`; record actual tested build and results rather than inferring compatibility from Lua syntax.
-- [ ] Stage to a separate test mod directory. Never overwrite the existing installed `mods/EnemyAlerter/` copy with its extra `enemy_data.lua` unless the maintainer explicitly chooses that target after comparing contents.
-- [ ] Update user-facing accuracy limitations, version metadata, and Workshop description only after tests support the claims; perform a final `./ref-check` and test pass before release.
+- [x] Preserve JoviSec PDA integration and its single trait-slot constraint; preserve independently configurable rushing, flame, and toxic warnings. (Code paths untouched; repository-internal Lua/UI model tests pass.)
+- No external or game-runtime test suite will be built. Repository-internal tests and static analysis do not certify Jupiter Hell compatibility.
+- [x] Local mod sync uses `build/cp_mod.sh`, which preserves local-only files such as `enemy_data.lua`; its copy behavior has been checked with a temporary test destination.
+- [x] Workshop update 0.18 is published per maintainer confirmation. Keep the changelog and VDF aligned with that release and retain the documented accuracy limitations.
 
 ## Recommended next step
 
-Start with P0, because the freeze is still user-reported and blocks trust in the default UI. First capture one exact failing sequence and add callback/UI tracing; do not make another speculative suppression change before that evidence exists. In parallel, locate an authorized engine source tree or determine whether permitted native-binary analysis is possible, so the Lua and native UI paths can be compared. For the threat track, the static native hit/damage/crit/armor/resistance stage and deterministic Lua fixtures are implemented, and the remaining approximation boundaries have now been statically decoded (shotgun obstacle/entry rules, normal cover constants/DDA accumulation, explosion geometry/LOS/falloff plus explosion evasion/splash_mod handling, armor-damage lookup binding, status timer delays/intervals, and scripted state details). State-aware tank/cboss/boss scripted handling and positive-radius scripted mortar splash integration are implemented and fixture-tested. Remaining model refinements are limited to implementing decoded rules where Lua geometry/entity APIs permit: normal ray cover parity, observed explosion evasion-halving/`splash_mod` scaling, negative-radius explosions, and optional slowed-action window scaling; exact status timer phase and cross-enemy ordering remain unexposed/inferred. All accumulated Lua-model fixtures pass and in-game verification is intentionally out of scope per maintainer direction. User-facing changes are described as static/Lua-model-only until a runtime smoke test is available.
+The freeze is considered fixed by the maintainer because it has not recurred; reopen LLP 0001 if it does. The threat model remains the active development area. Internal fixtures cover the implemented hit/damage/crit/armor/resistance/status paths and scripted approximations, while exact normal cover-ray parity, negative-radius explosions, splash evasion/`splash_mod`, timer phase, and cross-enemy armor ordering remain approximate or unresolved. Continue with one repository-internal model increment at a time, maintain explicit `~`/unsupported labels, and do not claim game-runtime parity or performance. No external or game-runtime test suite is planned.
 
 ## Open questions
 
-- Does the game's native attack/damage behavior in Jupiter Hell 1.9d / public build `24355450` match the observed Lua blueprint inputs?
-- Which parts of native attack calculation can be observed through the mod API or controlled tests?
+- Which remaining attack-resolution details can be established from available Lua/static evidence and represented with useful internal fixtures?
 - How should uncertain attacks and secondary effects be represented without implying false precision?
 - Should armor/resistance be represented as a damage distribution or only as a separate expected-damage adjustment?
 
 ## Confidence
 
-High confidence in the current probability recurrence as implemented and covered by its pure Lua test vectors, in the documented Lua-source inventory of weapon indices, shot defaults, status rules, and mitigation inputs, and in the static observations of effective-attribute lookup APIs and defaults. Medium confidence that the new multi-weapon/default-shot/min-range/effective-attribute inputs match the reported demon ranged-attack and dynamic-modifier gaps until verified in-game; low confidence in the completeness of scripted attack inputs and equivalence to actual native hit/damage/status resolution until attack patterns and the native formula stages are fully specified and tested.
+High confidence in the probability recurrence as implemented and covered by internal Lua test vectors, the documented Lua-source inventory, and static observations of effective-attribute APIs. Confidence in model coverage varies by attack family; runtime equivalence is not evaluated because no game-runtime test suite is planned. Keep unmodeled geometry, timer, ordering, and scripted paths explicitly approximate or unsupported.

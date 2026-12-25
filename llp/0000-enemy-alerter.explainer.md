@@ -18,8 +18,9 @@ This is the project entry point. It records confirmed constraints and maps the m
 - **[confirmed] (Klaas Reineke, 2026-12-25)** The JoviSec PDA map and action-log integration, sharing a single player trait slot, is a project requirement and must not be removed as a simplification. The repository README and Workshop description identify this integration.
 - **[confirmed] (Klaas Reineke, 2026-12-25)** The enemy-information calculation should aim for correctness. Treat accuracy as an objective to validate, not as a claim that the current implementation is exact; the existing Workshop description disclaims guaranteed correctness and the source lists calculation gaps.
 - **[confirmed] (Klaas Reineke, 2026-12-25)** The rushing warning and the warnings for movement into flames and toxic clouds remain independently configurable. The current implementation has separate configuration values for these behaviors.
-- **[confirmed] (Klaas Reineke, 2026-12-25)** Do not leave an Enemy Alerter alert open while opening or activating other relevant game UI (including terminal, station, or item-use UI); this is intended to avoid the reported game freeze. The current source attempts cleanup/suppression, but LLP 0001 records that the bug still occurs, so this is not a verified fix.
-- **[confirmed] (Klaas Reineke, 2026-12-25)** The intended compatibility target is the current Jupiter Hell version. This is a moving target, not a verified version range: document and test a concrete game version before making a release compatibility claim.
+- **[confirmed] (Klaas Reineke, 2026-12-25)** Do not leave an Enemy Alerter alert open while opening or activating other relevant game UI (including terminal, station, or item-use UI). The `ui.terminal`/`ui.confirm` guard is considered to have fixed the reported freeze because it has not recurred; if it returns, the maintainer will reopen the issue. This is maintainer-reported experience, not a test result.
+- **[confirmed] (Klaas Reineke, 2026-12-25)** The intended compatibility target is the current Jupiter Hell version. This is a moving target; distinguish the target version from actual evidence and do not claim game-runtime behavior was tested based only on repository tests.
+- **[confirmed] (Klaas Reineke, 2026-12-25)** Workshop update 0.18 has been published. Keep the tracked changelog and VDF synchronized with the published version.
 
 ## Code map
 
@@ -36,11 +37,11 @@ This is the project entry point. It records confirmed constraints and maps the m
 
 ## Compatibility and validation
 
-The intended target is Jupiter Hell 1.9d (public build `24355450`): the installed `jh_mac` binary logs `Jupiter Hell 1.9d`, and the Steam public branch metadata reports build `24355450`. The available source identifies an Enemy Alerter/HellOS v0.18 UI string; the published Workshop metadata records version 0.17 and the repository has a staged 0.18 dry-run. Those are mod-version observations, not the game compatibility version. This repository has no automated in-game test suite; smoke-test a release against the target build before asserting compatibility.
+The investigation baseline is Jupiter Hell 1.9d (public build `24355450`): the installed `jh_mac` binary logs `Jupiter Hell 1.9d`, and the Steam public branch metadata reports build `24355450`. The available source identifies an Enemy Alerter/HellOS v0.18 UI string; the maintainer confirms the published Workshop version is 0.18. Those are mod-version observations, not a claim of tested game compatibility. The project uses repository-internal tests only and does not plan an in-game test suite.
 
 - **[observed]** The locally installed Steam manifest for App 811320 reports public build ID `24355450`, last updated 2026-09-29; Steam's current public branch metadata also reports build `24355450`. The installed `jh_mac` binary logs version `1.9d` (earlier notes derived `1.9c` from a patch announcement rather than from the binary). Readable Lua game data is present in the local installation. This is the available investigation baseline.
 
-The enemy information is intended to become accurate. Until calculations are checked against game behavior, preserve an honest distinction between that goal and measured correctness; the Workshop copy currently says there is no guarantee. Runtime-affecting changes should be smoke-tested in Jupiter Hell when available. `./ref-check` validates LLP metadata, overlays, and document references, not Lua behavior.
+The enemy information is intended to become accurate. The internal Lua/model tests and static analysis do not establish game-runtime correctness; preserve that distinction and the Workshop copy's no-guarantee language. `./ref-check` validates LLP metadata, overlays, and document references, not Lua or game behavior.
 
 ## User documentation
 
@@ -56,7 +57,7 @@ The enemy information is intended to become accurate. Until calculations are che
 
 Current code annotations link the main implementation paths to their feature contracts. Keep references specific and update them when the relevant code or contract changes.
 
-- `EnemyAlerter/main.lua`, `info_alert.lua`, and UI-opening paths in `config.lua` → LLP 0000.000 [alert lifecycle](0000.000-main-feature-contracts.spec.md#callback-and-alert-lifecycle); the unresolved freeze remains tracked in LLP 0001.
+- `EnemyAlerter/main.lua`, `info_alert.lua`, and UI-opening paths in `config.lua` → LLP 0000.000 [alert lifecycle](0000.000-main-feature-contracts.spec.md#callback-and-alert-lifecycle); LLP 0001 records the maintainer's fixed status and the reopen-if-recurrent policy.
 - `EnemyAlerter/stop_alert.lua` and `config.lua` → LLP 0000.000 [action warnings](0000.000-main-feature-contracts.spec.md#action-warnings).
 - `EnemyAlerter/levelmap.lua` and `runlog.lua` → LLP 0000.000 [JoviSec PDA integration](0000.000-main-feature-contracts.spec.md#jovisec-pda-integration).
 - `EnemyAlerter/enemy.lua`, `analyzer.lua`, and the analyzer/attack-fixture tests → LLP 0002.000 [threat model](0002.000-threat-model.spec.md).
@@ -64,7 +65,7 @@ Current code annotations link the main implementation paths to their feature con
 ## Open questions
 
 - Which exact Jupiter Hell release is the first verified compatibility target?
-- What repeatable in-game cases or reference calculations will establish that enemy hit/damage estimates are sufficiently accurate?
+- Which additional repository-internal fixtures or reference vectors would most improve confidence in the enemy hit/damage estimates?
 - Are the local installation and Workshop publishing scripts intended to become portable, or should they remain maintainer-local helpers?
 
 ## Adoption status

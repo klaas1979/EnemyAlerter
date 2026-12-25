@@ -19,6 +19,6 @@ The LLP core workflow skills are installed project-locally under `.opencode/skil
 ## Project guidance
 
 - Keep the local Steam test installation's `mods/EnemyAlerter/` copy in sync with repository changes using `build/cp_mod.sh`. Its local-only `enemy_data.lua` is ignored and must not be committed or deleted.
-- Keep local game files, credentials, and machine-specific data out of commits. The existing publishing script expects an ignored `steamcredentials.sh`; never expose its contents.
-- The repository has no automated game-runtime suite. Do not claim a runtime behavior was verified unless it was actually exercised in Jupiter Hell; smoke-test relevant changes in the intended game version when available.
+- Keep local game files, credentials, and machine-specific data out of commits. Workshop publishing authenticates interactively through SteamCMD; never store or expose credentials.
+- Verification is limited to repository-internal Lua/model tests; no separate external or game-runtime test suite is planned. Do not claim behavior was game-tested unless the maintainer actually observed it in Jupiter Hell; internal test passes do not establish runtime compatibility.
 - The compatibility target and behavior constraints are documented in LLP 0000. Treat any unverified compatibility claim as unconfirmed.

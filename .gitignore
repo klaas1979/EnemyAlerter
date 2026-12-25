@@ -4,6 +4,8 @@ steamcredentials.sh
 .llp/adopt-run.md
 .DS_Store
 .obsidian/
+.vscode/
+.idea/
 
 # Local Steam test installation: never commit game files or local-only mod extras.
 EnemyAlerter/enemy_data.lua
