@@ -1,5 +1,6 @@
 -- All credits to https://github.com/cpiod/JH-JoviSec-PDA
 -- refactored into Enemy Alerter to only use a single trait slot for classes like technican that need 3
+-- @ref LLP 0000.000#jovisec-pda-integration — preserve map/download integration within the shared PDA slot.
 LEVELMAP = {}
 
 LEVELMAP.on_enter_level = function(self, entity, reenter)

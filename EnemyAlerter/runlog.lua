@@ -1,4 +1,5 @@
 -- All credits to https://github.com/cpiod/JH-JoviSec-PDA
+-- @ref LLP 0000.000#jovisec-pda-integration — preserve the integrated action log without another player trait slot.
 
 -- global Log object used to display the action log
 CPIOD_LOG = {

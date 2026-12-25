@@ -84,6 +84,7 @@ ENEMY = {
     }
   end,
 
+  -- @ref LLP 0002.000#required-attack-input-record — make attack inputs and unsupported patterns explicit.
   analyze = function(self, enemy)
     local enemy_data = self:create_data()
     enemy_data.id = tostring(enemy)

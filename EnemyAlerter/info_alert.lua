@@ -4,12 +4,25 @@ INFO_ALERT = {
   config = nil,
   rounds_shown = 0,
   size_x = 0,
+  suppress_next_show = false,
 
   clear = function(self)
     ui:alert_clear(self.id)
   end,
 
+  suppress_for_current_action = function(self)
+    self.suppress_next_show = true
+    self:clear()
+  end,
+
   show = function(self)
+    -- @ref LLP 0001#desired-outcome — don't create another alert during a menu-opening action.
+    -- @ref LLP 0000.000#callback-and-alert-lifecycle — keep alert operations within the UI lifecycle contract.
+    if self.suppress_next_show then
+      self.suppress_next_show = false
+      return
+    end
+
     self:clear()
     self.title = ""
     self.content = ""

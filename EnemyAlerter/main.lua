@@ -21,13 +21,18 @@ TODOs:
 
 EA_MAIN = {}
 EA_MAIN.on_pre_command = function(self, entity, command, target, position, time_confirm)
+    -- A prior menu callback may not have had a matching on_action callback.
+    INFO_ALERT.suppress_next_show = false
+
     -- display the configuration once for each level
     CONFIG:show_config_terminal_on_level_entry(entity)
 
     STOP_ALERT:set_last_command(command, target)
 
-    -- clear ui:alert as it crashes the game if ui:terminal or another ui:function is called
-    if STOP_ALERT:last_command_use() or STOP_ALERT:last_command_activate() then INFO_ALERT:clear() end
+    -- @ref LLP 0001#desired-outcome — don't let on_action reopen the alert after use/activate UI.
+    if STOP_ALERT:last_command_use() or STOP_ALERT:last_command_activate() then
+        INFO_ALERT:suppress_for_current_action()
+    end
 
     -- start checks to be aborted
     local result = 0
@@ -52,6 +57,7 @@ register_blueprint "enemy_alerter" {
     callbacks = {
         on_action = [=[
             function (self, entity)
+                -- @ref LLP 0000.000#callback-and-alert-lifecycle — retain analyzer/update/display sequencing as a tested boundary.
                 LOGGER:trace("on_action")
                 ANALYZER:store_health(entity)
                 ANALYZER:initialize()
@@ -72,16 +78,16 @@ register_blueprint "enemy_alerter" {
         on_station_activate = [=[
             function(self,who,what)
                 LOGGER:trace("on_station_activate")
-                -- clear ui:alert as it crashes the game if ui:terminal or another ui:function is called
-                INFO_ALERT:clear()
+                -- @ref LLP 0001#desired-outcome — suppress an on_action alert after opening native UI.
+                INFO_ALERT:suppress_for_current_action()
             end
         ]=],
 
         on_terminal_activate = [=[
 			function(self,who,what)
                 LOGGER:trace("on_terminal_activate")
-                -- clear ui:alert as it crashes the game if ui:terminal or another ui:function is called
-			    INFO_ALERT:clear()
+                -- @ref LLP 0001#desired-outcome — suppress an on_action alert after opening native UI.
+                INFO_ALERT:suppress_for_current_action()
 			end
 		]=],
 

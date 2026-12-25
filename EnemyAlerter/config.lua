@@ -2,6 +2,7 @@ nova.require "logger"
 nova.require "levelmap"
 nova.require "runlog"
 
+-- @ref LLP 0000.000#confirmed-invariants — preserve default-on info and independent warning controls.
 CONFIG = {
   show_enemy_cth = true,
   show_rushing_alert = true,
@@ -314,6 +315,8 @@ function CONFIG.show_config_terminal_on_level_entry(self, player)
     CONFIG.level_enter_dialog_displayed = true
     if not player:child("trait_enemy_alerter") then
       local config = player:child("enemy_alerter_config")
+      -- @ref LLP 0001#desired-outcome — close/suppress the info alert before showing the configuration terminal.
+      INFO_ALERT:suppress_for_current_action()
       EA_TERMINAL:show(config, player, EA_SETTINGS)
     end
   end

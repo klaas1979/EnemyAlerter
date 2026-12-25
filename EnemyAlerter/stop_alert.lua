@@ -1,3 +1,4 @@
+-- @ref LLP 0000.000#action-warnings — preserve separate rushing and hazard warning behavior.
 STOP_ALERT = {
   title = "",
   content = "",
