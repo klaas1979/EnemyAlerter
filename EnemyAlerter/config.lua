@@ -259,7 +259,7 @@ EA_TERMINAL = {
   -- @return A table representing the terminal list.
   create_terminal_list = function(self, options, config)
     local terminal_list = {
-      title = 'Enemy Alerter PDA - HellOS v0.16',
+      title = 'Enemy Alerter PDA - HellOS v0.17',
       size = coord(56, 0),
       fsize = 18,
     }
@@ -315,8 +315,6 @@ function CONFIG.show_config_terminal_on_level_entry(self, player)
     CONFIG.level_enter_dialog_displayed = true
     if not player:child("trait_enemy_alerter") then
       local config = player:child("enemy_alerter_config")
-      -- @ref LLP 0001#desired-outcome — close/suppress the info alert before showing the configuration terminal.
-      INFO_ALERT:suppress_for_current_action()
       EA_TERMINAL:show(config, player, EA_SETTINGS)
     end
   end

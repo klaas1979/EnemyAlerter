@@ -9,6 +9,9 @@ nova.require "stop_alert"
 LOGGER:set_level('info')
 LOGGER:info("Enemy Alerter loading")
 
+-- @ref LLP 0001#desired-outcome — make every terminal/confirm opening clear/suppress the info alert.
+INFO_ALERT:install_ui_guard()
+
 --[[
 NOTES: game will freeze if the INFO_ALERT is shown and a ui:terminal or another ui:alert is shown
 
@@ -28,11 +31,6 @@ EA_MAIN.on_pre_command = function(self, entity, command, target, position, time_
     CONFIG:show_config_terminal_on_level_entry(entity)
 
     STOP_ALERT:set_last_command(command, target)
-
-    -- @ref LLP 0001#desired-outcome — don't let on_action reopen the alert after use/activate UI.
-    if STOP_ALERT:last_command_use() or STOP_ALERT:last_command_activate() then
-        INFO_ALERT:suppress_for_current_action()
-    end
 
     -- start checks to be aborted
     local result = 0
@@ -74,22 +72,6 @@ register_blueprint "enemy_alerter" {
                 return EA_MAIN.on_pre_command( self, entity, command, target, position, time_confirm )
             end
         ]=],
-
-        on_station_activate = [=[
-            function(self,who,what)
-                LOGGER:trace("on_station_activate")
-                -- @ref LLP 0001#desired-outcome — suppress an on_action alert after opening native UI.
-                INFO_ALERT:suppress_for_current_action()
-            end
-        ]=],
-
-        on_terminal_activate = [=[
-			function(self,who,what)
-                LOGGER:trace("on_terminal_activate")
-                -- @ref LLP 0001#desired-outcome — suppress an on_action alert after opening native UI.
-                INFO_ALERT:suppress_for_current_action()
-			end
-		]=],
 
         on_enter_level = [=[
             function ( self, entity, reenter )

@@ -55,7 +55,8 @@ def test_dry_run_stages_files_without_mutating_tracked_release_notes():
         assert sorted(path.name for path in stage.iterdir()) == ["main.lua"]
         generated = Path(summary["vdf_path"]).read_text(encoding="utf-8")
         assert f'"contentfolder" "{stage}"' in generated
-        assert '"changenote" "Version 0.17\\n- Improve hazard warning clarity."' in generated
+        assert '"changenote" "Version 0.17\n- Improve hazard warning clarity."' in generated
+        assert rw.read_vdf_value(generated, "changenote") == "Version 0.17\n- Improve hazard warning clarity."
         assert '"description" "Description line one\\nDescription line two"' in generated
         assert (repo / "steam-workshop" / "ea-definition.vdf").read_text(encoding="utf-8") == vdf_before
         assert (repo / "steam-workshop" / "CHANGELOG.md").read_text(encoding="utf-8") == changelog_before
@@ -86,7 +87,7 @@ def test_successful_upload_promotes_changenote_and_changelog():
         assert seen["check"] is True
         updated_vdf = (repo / "steam-workshop" / "ea-definition.vdf").read_text(encoding="utf-8")
         updated_log = (repo / "steam-workshop" / "CHANGELOG.md").read_text(encoding="utf-8")
-        assert '"changenote" "Version 0.17\\n- Improve hazard warning clarity."' in updated_vdf
+        assert '"changenote" "Version 0.17\n- Improve hazard warning clarity."' in updated_vdf
         assert "## Unreleased\n\n<!-- Add user-facing changes here before the next release. -->" in updated_log
         assert "## 0.17\n\n- Improve hazard warning clarity." in updated_log
         assert "## 0.16" in updated_log

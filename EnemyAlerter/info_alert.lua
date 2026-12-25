@@ -15,6 +15,27 @@ INFO_ALERT = {
     self:clear()
   end,
 
+  -- @ref LLP 0001#desired-outcome — clear and suppress the info alert before other game UI opens.
+  -- Any ui:terminal()/ui:confirm() caller (terminal entities, stations, configuration, and game
+  -- callbacks such as on_move/on_enter/on_enter_level handlers) must not leave the non-modal
+  -- info alert above the terminal layer: term_interface stops updating when it is not the top
+  -- layer while still consuming all IO events, which freezes input.
+  install_ui_guard = function(self)
+    if self.ui_guard_installed then return end
+    if not (ui and ui.terminal) then return end
+    local function guard(name)
+      local native = ui[name]
+      if not native then return end
+      ui[name] = function(...)
+        self:suppress_for_current_action()
+        return native(...)
+      end
+    end
+    guard("terminal")
+    guard("confirm")
+    self.ui_guard_installed = true
+  end,
+
   show = function(self)
     -- @ref LLP 0001#desired-outcome — don't create another alert during a menu-opening action.
     -- @ref LLP 0000.000#callback-and-alert-lifecycle — keep alert operations within the UI lifecycle contract.

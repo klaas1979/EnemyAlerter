@@ -45,7 +45,10 @@ def replace_vdf_value(text, key, value):
     matches = list(pattern.finditer(text))
     if len(matches) != 1:
         raise ValueError(f"Expected exactly one {key!r} field in Workshop VDF")
-    escaped = str(value).replace("\\", "\\\\").replace('"', r'\"').replace("\r\n", "\n").replace("\n", r"\n")
+    # Keep real newlines: the Steam Workshop changelog page renders literal "\n"
+    # escape sequences as text instead of line breaks (the description already uses
+    # multiline quoted values and renders its newlines correctly).
+    escaped = str(value).replace("\\", "\\\\").replace('"', r'\"').replace("\r\n", "\n")
     match = matches[0]
     return text[:match.start()] + match.group("prefix") + escaped + match.group("suffix") + text[match.end():]
 

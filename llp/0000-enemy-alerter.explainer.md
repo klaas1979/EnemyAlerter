@@ -36,7 +36,7 @@ This is the project entry point. It records confirmed constraints and maps the m
 
 ## Compatibility and validation
 
-The intended target is Jupiter Hell 1.9d (public build `24355450`): the installed `jh_mac` binary logs `Jupiter Hell 1.9d`, and the Steam public branch metadata reports build `24355450`. The available source identifies an Enemy Alerter/HellOS v0.16 UI string and Workshop version 0.16; those are mod-version observations, not the game compatibility version. This repository has no automated in-game test suite; smoke-test a release against the target build before asserting compatibility.
+The intended target is Jupiter Hell 1.9d (public build `24355450`): the installed `jh_mac` binary logs `Jupiter Hell 1.9d`, and the Steam public branch metadata reports build `24355450`. The available source identifies an Enemy Alerter/HellOS v0.17 UI string and Workshop version 0.17; those are mod-version observations, not the game compatibility version. This repository has no automated in-game test suite; smoke-test a release against the target build before asserting compatibility.
 
 - **[observed]** The locally installed Steam manifest for App 811320 reports public build ID `24355450`, last updated 2026-09-29; Steam's current public branch metadata also reports build `24355450`. The installed `jh_mac` binary logs version `1.9d` (earlier notes derived `1.9c` from a patch announcement rather than from the binary). Readable Lua game data is present in the local installation. This is the available investigation baseline.
 

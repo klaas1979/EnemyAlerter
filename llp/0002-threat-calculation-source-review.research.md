@@ -60,6 +60,7 @@ P0 progress (2026-12-25):
 - The exact maintainer reproducer is still not captured. The binary/Lua layer reconstruction in LLP 0001 identifies uncovered terminal-open paths (`on_move`/`on_enter`/`on_enter_level` handlers calling `ui:terminal()`) as candidate deterministic reproducers; in-game confirmation is still pending.
 - `--console` (ASCII interface) starts from a shadow copy of the installation. A direct launch currently fails in dyld because the installed `SDL3.framework` lacks the `Versions/A` layout the binary references; do not modify the Steam installation for this, stage a test copy instead.
 - A standalone layer-model test was added at `tests/test_ui_layer_model.lua`; it is model-only and does not replace the in-game regression.
+- Fix candidate for the terminal-order deadlock: `INFO_ALERT:install_ui_guard()` wraps `ui.terminal`/`ui.confirm` to clear/suppress the info alert before those UIs open (see LLP 0001 evidence); redundant old suppression call sites were removed, model scenarios pass, in-game verification still pending.
 
 ### P1 — Establish attack and game-data coverage
 
