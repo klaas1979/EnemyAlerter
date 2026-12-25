@@ -2,6 +2,18 @@ jh_lua_files/*
 steamcredentials.sh
 *.code-workspace
 .llp/adopt-run.md
+.DS_Store
+.obsidian/
+
+# Local Steam test installation: never commit game files or local-only mod extras.
+EnemyAlerter/enemy_data.lua
+*.nvc
+/JupiterHell.app/
+/mods/
+crash_report_*.txt
+log.txt
+err.log
+history.local
 .release/
 __pycache__/
 *.py[cod]
