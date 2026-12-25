@@ -32,7 +32,7 @@ This is the project entry point. It records confirmed constraints and maps the m
 - `EnemyAlerter/logger.lua` and `EnemyAlerter/meta.lua` — logging and mod metadata.
 - [Main feature contracts](0000.000-main-feature-contracts.spec.md) — cross-feature behavior and non-regression checks for AI-assisted changes.
 - [Threat model specification](0002.000-threat-model.spec.md) — model boundary and validation contract for the enemy threat estimate.
-- `build/` and `steam-workshop/` — local installation/publishing workflow. Scripts currently contain machine-specific paths; inspect them before use and never commit credentials.
+- `build/` and `steam-workshop/` — local installation and Workshop release workflow, governed by [Workshop release spec](0000.001-workshop-release.spec.md). Release uploads require explicit opt-in; never commit credentials.
 
 ## Compatibility and validation
 

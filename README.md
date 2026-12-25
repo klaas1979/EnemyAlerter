@@ -16,7 +16,7 @@ Many thanks to <https://github.com/cpiod/JH-JoviSec-PDA> for the Map and action 
 
 ## Development notes
 
-The build scripts currently contain machine-specific paths. Review and adapt them for your local Jupiter Hell installation and Steamworks SDK before use. `build/publish_workshop.sh` expects the ignored `steamcredentials.sh`; do not commit credentials. The Workshop VDF also contains local content and preview paths that may need adjustment.
+`build/cp_mod.sh` syncs repository Lua files into the local Steam test installation's `mods/EnemyAlerter/` directory and leaves its local-only `enemy_data.lua` untouched. For Workshop releases, edit the `Unreleased` section in `steam-workshop/CHANGELOG.md`, then preview with `build/publish_workshop.sh --version 0.17`; this stages repository Lua files and creates a local VDF without uploading. After reviewing the staged mod and generated VDF under ignored `.release/`, explicitly upload with `STEAM_ACCOUNT=your-account build/publish_workshop.sh --version 0.17 --publish`. SteamCMD prompts for the password and Steam Guard code; no credentials file or password command-line argument is used. Successful uploads promote the notes into the changelog and update `changenote` in the tracked VDF. See [LLP 0000.001](llp/0000.001-workshop-release.spec.md) for safeguards and limitations. A release upload is not an in-game compatibility test.
 
 No automated game-runtime test suite is present in this repository. The LLP corpus can be checked with:
 
@@ -30,6 +30,7 @@ The pure Lua regression checks can be run with a Lua 5.1-compatible interpreter:
 lua tests/test_analyzer.lua
 lua tests/test_info_alert.lua
 lua tests/test_ui_layer_model.lua
+python3 tests/test_release_workshop.py
 ```
 
 The UI-layer model is not an in-game test; see its header and LLP 0001 for its evidence limits.

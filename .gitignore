@@ -2,3 +2,6 @@ jh_lua_files/*
 steamcredentials.sh
 *.code-workspace
 .llp/adopt-run.md
+.release/
+__pycache__/
+*.py[cod]

@@ -2,8 +2,8 @@
 {
 	"appid"		"811320"
 	"publishedfileid"		"3354490087"
-	"contentfolder"		"/Users/klaas/JupiterHell_mods/EnemyAlerter/EnemyAlerter"
-	"previewfile"		"/Users/klaas/JupiterHell_mods/EnemyAlerter/steam-workshop/JH-stop-rushing-1-enemy.jpg"
+	"contentfolder"		"../EnemyAlerter"
+	"previewfile"		"JH-stop-rushing-1-enemy.jpg"
 	"visibility"		"0"
 	"title"		"Enemy Alerter"
 	"description"		"Helper that warns about rushing into enemies and shows an info alerts about number of visible enemies and their chances to hit and kill you.
