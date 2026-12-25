@@ -220,10 +220,3 @@ function LEVELMAP.create_map()
     end
     return result
 end
-
---[[ TODO:
-  -- don’t attach PDA on non-standard games
-  if entity.data and entity.data.ai and entity.data.ai.group == "player" and #world.data.level > 60 and #world.data.level <= 68 then
-    entity:attach("trait_pda")
-  end
---]]

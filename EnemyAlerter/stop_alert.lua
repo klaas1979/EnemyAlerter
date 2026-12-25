@@ -7,7 +7,7 @@ STOP_ALERT = {
   last_action_time = 0,
   player_rushing = false,
   rushed_cooldown_rounds = 0,
-  -- how many enemies must be newly visible to spawn alert
+  -- @ref LLP 0000.000#confirmed-invariants — maintainer-selected crowd threshold and rush cadence/cooldown.
   many_new_enemies_count = 3,
 
   show = function(self)
@@ -101,6 +101,7 @@ STOP_ALERT = {
   end,
 
   calculate_rushing = function(self)
+    -- @ref LLP 0000.000#confirmed-invariants — preserve the chosen rapid-click interval and cooldown.
     LOGGER:trace("calculate_rushing")
     local current_time = ui:get_time_ms()
     local duration = current_time - self.last_action_time
@@ -120,6 +121,7 @@ STOP_ALERT = {
 
   -- Returns if any stop factors like rushing are active to prevent command execution
   stop_command = function(self)
+    -- @ref LLP 0000.000#action-warnings — preserve the confirmed first-contact and new-enemy triggers.
     LOGGER:trace("stop_command")
     local rushed_into_enemies = ANALYZER:prev_visible_enemies() == 0 and ANALYZER:visible_enemies() > 0 and
         self:last_command_moved()

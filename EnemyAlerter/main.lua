@@ -13,17 +13,8 @@ LOGGER:info("Enemy Alerter loading")
 -- @ref LLP 0001#desired-outcome — make every terminal/confirm opening clear/suppress the info alert.
 INFO_ALERT:install_ui_guard()
 
---[[
-NOTES: game will freeze if the INFO_ALERT is shown and a ui:terminal or another ui:alert is shown
-
-TODOs:
-- effective evasion/armor/resistance, armor depletion, crits, and damage-type protection are covered by Lua model fixtures; weapon armor_damage lookup binding is statically confirmed (LLP 0002.000)
-- scripted callback families are mapped with state-aware auto/bulwarked handling and mortar explosion splash approximations; exact map geometry/cone/ray cover parity and negative-radius explosions remain approximate (LLP 0002.000)
-- status tick phase/window assumptions are documented and fixture-tested with the conservative 100 ms action window; slowed-action window scaling remains approximate (LLP 0002.000)
-- remaining static/model gaps: exact normal cover-ray geometry, shotgun cone enumeration, beam/rail/overkill branch scope, and status timer phase (LLP 0002.000)
-
-Multi-weapon/demon ranged attacks, default shot counts, effective attributes, and the statically traced native hit/damage/crit/armor/resistance pipeline are handled in enemy.lua/analyzer.lua; in-game check pending (LLP 0002.000).
---]]
+-- @ref LLP 0001#current-status — the reported freeze is considered resolved; reopen if it recurs.
+-- @ref LLP 0002.000#model-boundary-and-output-meaning — estimates remain model/static, not runtime-verified.
 
 EA_MAIN = {}
 EA_MAIN.on_pre_command = function(self, entity, command, target, position, time_confirm)
