@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+<!-- Add user-facing changes here before the next release. -->
+
+## 0.19
+
 - Added selectable threat display modes: Off, Auto, Compact and Detailed.
 - Reworked the threat display: DIE now shows the total death probability, damage categories sum all matching outcomes, and Detailed adds current-health ranges such as `3/4 28% (75-99 HP)`.
 - Compact mode uses two short lines with DIE in the title and only appears while relevant risk exists: any positive death chance, or at least a 1% chance of losing at least 10% of current health.
@@ -12,8 +16,6 @@
 - Active Burning now removes Bleed and Freeze from the status estimate and tick damage.
 - Unsupported enemy attack counts are hidden when the enemy threat display is Off or otherwise not shown.
 - Display and warning settings persist across save/load in the player config entity, and the configuration terminal title shows the installed Enemy Alerter version.
-
-<!-- Add user-facing changes here before the next release. -->
 
 ## 0.18
 

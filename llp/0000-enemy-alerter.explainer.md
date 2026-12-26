@@ -21,7 +21,7 @@ This is the project entry point. It records confirmed constraints and maps the m
 - **[confirmed] (Klaas Reineke, 2026-12-25)** The rushing warning and the warnings for movement into flames and toxic clouds remain independently configurable. The current implementation has separate configuration values for these behaviors.
 - **[confirmed] (Klaas Reineke, 2026-12-25)** Do not leave an Enemy Alerter alert open while opening or activating other relevant game UI (including terminal, station, or item-use UI). The `ui.terminal`/`ui.confirm` guard is considered to have fixed the reported freeze because it has not recurred; if it returns, the maintainer will reopen the issue. This is maintainer-reported experience, not a test result.
 - **[confirmed] (Klaas Reineke, 2026-12-25)** The intended compatibility target is the current Jupiter Hell version. This is a moving target; distinguish the target version from actual evidence and do not claim game-runtime behavior was tested based only on repository tests.
-- **[confirmed] (Klaas Reineke, 2026-12-25)** Workshop update 0.18 has been published. Keep the tracked changelog and VDF synchronized with the published version.
+- **[confirmed] (Klaas Reineke, 2026-12-26)** Workshop update 0.19 has been published. Keep the tracked changelog, VDF, and `meta.lua` synchronized with the published version.
 
 ## Code map
 

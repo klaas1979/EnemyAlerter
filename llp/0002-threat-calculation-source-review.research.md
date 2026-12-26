@@ -125,7 +125,7 @@ P2 progress (2026-12-25):
 - [x] Preserve JoviSec PDA integration and its single trait-slot constraint; preserve independently configurable rushing, flame, and toxic warnings. (Code paths untouched; repository-internal Lua/UI model tests pass.)
 - No external or game-runtime test suite will be built. Repository-internal tests and static analysis do not certify Jupiter Hell compatibility.
 - [x] Local mod sync uses `build/cp_mod.sh`, which preserves local-only files such as `enemy_data.lua`; its copy behavior has been checked with a temporary test destination.
-- [x] Workshop update 0.18 is published per maintainer confirmation. Keep the changelog and VDF aligned with that release and retain the documented accuracy limitations.
+- [x] Workshop update 0.19 is published per maintainer confirmation. Keep the changelog, VDF, and `meta.lua` aligned with that release and retain the documented accuracy limitations.
 
 ## Recommended next step
 
