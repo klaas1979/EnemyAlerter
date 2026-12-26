@@ -117,7 +117,7 @@ INFO_ALERT = {
       if show_status then
         self:add_status_lines(status_summary)
       end
-      if self.analyzer.unsupported_count and self.analyzer.unsupported_count > 0 then
+      if show_enemies and self.analyzer.unsupported_count and self.analyzer.unsupported_count > 0 then
         self:add_status_lines({ new_line = "Unsupported attack(s): " .. self.analyzer.unsupported_count })
       end
       ui:alert {

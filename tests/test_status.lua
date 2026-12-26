@@ -61,19 +61,19 @@ children = {
 local summary = STATUS:analyze(player, {
     { new_status_risks = { { id = "bleed", name = "Bleed" }, { id = "disrupted", name = "Disrupt" } } },
 })
-approx(summary.entries[1].damage, 10, "bleed ticks every 3 s; one tick in the normal 1000 ms action window")
-approx(summary.entries[1].ticks, 1, "bleed has one approximate tick in a 1000 ms window")
-approx(summary.entries[2].damage, 10, "poison ticks once per second in a 1000 ms window")
-approx(summary.entries[2].ticks, 1, "poison has one approximate tick in a 1000 ms window")
-approx(summary.entries[3].damage, 50, "burning caps at 50 and ticks once per second in a 1000 ms window")
-approx(summary.entries[3].ticks, 1, "burning has one approximate tick in a 1000 ms window")
-approx(summary.entries[4].damage, 5, "acid ticks once per second in a 1000 ms window")
-approx(summary.entries[4].ticks, 1, "acid has one approximate tick in a 1000 ms window")
-approx(summary.tick_damage, 75, "active status damage estimate sums one tick of each DOT")
+approx(summary.entries[1].damage, 10, "poison ticks once per second in a 1000 ms window")
+approx(summary.entries[1].ticks, 1, "poison has one approximate tick in a 1000 ms window")
+approx(summary.entries[2].damage, 50, "burning caps at 50 and ticks once per second in a 1000 ms window")
+approx(summary.entries[2].ticks, 1, "burning has one approximate tick in a 1000 ms window")
+approx(summary.entries[3].damage, 5, "acid ticks once per second in a 1000 ms window")
+approx(summary.entries[3].ticks, 1, "acid has one approximate tick in a 1000 ms window")
+approx(summary.tick_damage, 65, "burning removes bleed from the active status estimate")
 assert(summary.has_active, "active statuses present")
 assert(summary.has_new, "new status risks present")
-assert(summary.line == "Status: ~75 Bleed, Poison, Burn, Acid, Freeze, Disrupt, Disable",
-    "one active status summary line has approximate damage marker and compact names")
+assert(summary.line == "Status: ~65 Poison, Burn, Acid, Disrupt, Disable",
+    "burning removes bleed/freeze from the active status summary line")
+assert(not summary.active_ids.bleed and not summary.active_ids.freeze,
+    "burning tick destroys active bleed and freeze children")
 assert(summary.new_line == "New: Bleed, Disrupt", "new status risk is shown separately")
 
 -- Longer window: bleed interval 3 s -> 1 tick; poison interval 1 s -> 3 ticks with 1 decay/tick.
@@ -115,6 +115,25 @@ assert(with_armor.armor_damage == 19, "status armor depletion sums active tick a
 assert(with_armor.armor_state_after.slots[1].health_current == 81,
     "armor_state_after reflects sequential status tick armor depletion")
 
+-- Without burning, bleed/freeze remain active; adding burning removes both from the tick estimate.
+children = { bleed = { attributes = { amount = 10 } }, freeze = {} }
+player.attributes.resist.bleed = 0
+local no_burn = STATUS:analyze(player, nil)
+assert(no_burn.active_ids.bleed and no_burn.active_ids.freeze,
+    "bleed and freeze remain active without burning")
+approx(no_burn.tick_damage, 10, "bleed ticks when no burning is active")
+children = {
+    bleed = { attributes = { amount = 10 } },
+    burning = { attributes = { amount = 4, rmod = 0 } },
+    freeze = {},
+}
+local burned = STATUS:analyze(player, nil)
+assert(burned.active_ids.burning and not burned.active_ids.bleed and not burned.active_ids.freeze,
+    "burning removes active bleed and freeze")
+approx(burned.tick_damage, 4, "removed bleed no longer contributes tick damage")
+assert(burned.line == "Status: ~4 Burn", "burning-only summary lists only Burn")
+children = {}
+
 -- Info-alert presentation: status-only output, enemy-info disabled, separate new-risk line, level-up guard.
 local alerts = {}
 ui = {
@@ -141,9 +160,16 @@ assert(#alerts == 1, "status lines can activate info alert with zero enemies and
 assert(alerts[1].title == "Status", "status-only alert uses Status title")
 assert(alerts[1].content == summary.line .. "\n" .. summary.new_line,
     "status-only alert contains active line and separate new-risk line")
-assert(alerts[1].content:find("~75", 1, true), "approximate status damage carries ~ marker")
-assert(alerts[1].content:find("Bleed, Poison, Burn, Acid, Freeze, Disrupt, Disable", 1, true),
-    "status names are compact")
+assert(alerts[1].content:find("~65", 1, true), "approximate status damage carries ~ marker")
+assert(alerts[1].content:find("Poison, Burn, Acid, Disrupt, Disable", 1, true),
+    "status names are compact and omit burn-removed states")
+
+analyzer.unsupported_count = 1
+alerts = {}
+INFO_ALERT:show()
+assert(#alerts == 1 and not alerts[1].content:find("Unsupported attack(s):", 1, true),
+    "status-only alert does not append unsupported enemy attack count")
+analyzer.unsupported_count = 0
 
 CONFIG.show_status_warning = false
 INFO_ALERT:show()
@@ -168,7 +194,7 @@ INFO_ALERT:show()
 assert(#alerts == 1, "combined enemy/status alert shown")
 assert(alerts[1].title:find("1", 1, true), "enemy title retained when enemy info is shown")
 assert(alerts[1].content:find("<1/10 ~50% (1-9 HP)", 1, true), "approximate damage band is marked with ~")
-assert(alerts[1].content:find("Status: ~75", 1, true), "status summary appended to enemy odds")
+assert(alerts[1].content:find("Status: ~65", 1, true), "status summary appended to enemy odds")
 assert(alerts[1].content:find("New: Bleed, Disrupt", 1, true), "new status line appended separately")
 assert(alerts[1].content:find("Unsupported attack(s): 1", 1, true), "unsupported attack count is surfaced")
 

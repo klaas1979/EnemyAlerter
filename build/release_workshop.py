@@ -33,6 +33,28 @@ def vdf_pattern(key):
     )
 
 
+def meta_version_pattern():
+    return re.compile(
+        r'(?m)^(?P<prefix>[ \t]*version[ \t]*=[ \t]*")(?P<value>[^"]*)(?P<suffix>"[^\n]*)$'
+    )
+
+
+def read_meta_version(meta_text):
+    matches = list(meta_version_pattern().finditer(meta_text))
+    if len(matches) != 1:
+        raise ValueError("Expected exactly one version string in EnemyAlerter/meta.lua")
+    return matches[0].group("value")
+
+
+def replace_meta_version(meta_text, version):
+    pattern = meta_version_pattern()
+    matches = list(pattern.finditer(meta_text))
+    if len(matches) != 1:
+        raise ValueError("Expected exactly one version string in EnemyAlerter/meta.lua")
+    match = matches[0]
+    return meta_text[:match.start()] + match.group("prefix") + version + match.group("suffix") + meta_text[match.end():]
+
+
 def read_vdf_value(text, key):
     matches = list(vdf_pattern(key).finditer(text))
     if len(matches) != 1:
@@ -89,15 +111,19 @@ def promote_changelog(changelog_text, version, notes):
     return prefix + "\n".join(blocks).rstrip() + "\n"
 
 
-def validate_version_is_newer(version, template_text, changelog_text):
+def validate_version_is_newer(version, template_text, changelog_text, meta_version=None):
     requested = version_key(version)
     current_note = read_vdf_value(template_text, "changenote")
     current_match = re.match(r"Version\s+(\d+\.\d+(?:\.\d+)?)\b", current_note)
     known = [m.group(1) for m in re.finditer(r"(?m)^## (\d+\.\d+(?:\.\d+)?)\s*$", changelog_text)]
     if current_match:
         known.append(current_match.group(1))
+    if meta_version is not None:
+        if not VERSION_RE.fullmatch(meta_version):
+            raise ValueError("EnemyAlerter/meta.lua version must be numeric, for example 0.17")
+        known.append(meta_version)
     if any(version_key(old) == requested for old in known):
-        raise ValueError(f"Release {version} already exists in Workshop metadata or changelog")
+        raise ValueError(f"Release {version} already exists in Workshop metadata, changelog, or meta.lua")
     if known and requested <= max(version_key(old) for old in known):
         raise ValueError(f"Release {version} must be newer than the latest recorded release {max(known, key=version_key)}")
 
@@ -107,11 +133,16 @@ def prepare_release(repo, version):
     template_path = repo / "steam-workshop" / "ea-definition.vdf"
     changelog_path = repo / "steam-workshop" / "CHANGELOG.md"
     source_dir = repo / "EnemyAlerter"
+    meta_path = source_dir / "meta.lua"
     preview_path = repo / "steam-workshop" / "JH-stop-rushing-1-enemy.jpg"
     template_text = template_path.read_text(encoding="utf-8")
     changelog_text = changelog_path.read_text(encoding="utf-8")
+    if not meta_path.is_file():
+        raise ValueError(f"Mod metadata file not found: {meta_path}")
+    meta_text = meta_path.read_text(encoding="utf-8")
+    meta_version = read_meta_version(meta_text)
     notes = unreleased_notes(changelog_text)
-    validate_version_is_newer(version, template_text, changelog_text)
+    validate_version_is_newer(version, template_text, changelog_text, meta_version)
 
     app_id = read_vdf_value(template_text, "appid")
     if app_id != EXPECTED_APP_ID:
@@ -132,7 +163,12 @@ def prepare_release(repo, version):
     if not lua_files:
         raise ValueError(f"No repository mod Lua files found in {source_dir}")
     for source in lua_files:
-        shutil.copy2(source, staged_mod / source.name)
+        if source.name == "meta.lua":
+            (staged_mod / source.name).write_text(
+                replace_meta_version(meta_text, version), encoding="utf-8"
+            )
+        else:
+            shutil.copy2(source, staged_mod / source.name)
     shutil.copy2(preview_path, run_dir / preview_path.name)
 
     vdf_text = replace_vdf_value(template_text, "contentfolder", staged_mod)
@@ -152,6 +188,8 @@ def prepare_release(repo, version):
         "lua_files": [path.name for path in lua_files],
         "template_text": template_text,
         "changelog_text": changelog_text,
+        "meta_path": meta_path,
+        "meta_text": meta_text,
     }
 
 
@@ -210,8 +248,10 @@ def release(*, repo=REPO, version, publish=False, account=None, steamcmd=None):
     updated_changelog = promote_changelog(
         prepared["changelog_text"], version, prepared["notes"]
     )
+    updated_meta = replace_meta_version(prepared["meta_text"], version)
     template_path.write_text(updated_template, encoding="utf-8")
     changelog_path.write_text(updated_changelog, encoding="utf-8")
+    prepared["meta_path"].write_text(updated_meta, encoding="utf-8")
     summary["uploaded"] = True
     return summary
 
@@ -236,10 +276,10 @@ def cli(argv=None):
     if summary["uploaded"]:
         print(f"Updated Workshop item {summary['workshop_id']} with release {summary['version']}.")
         print(f"Item page: https://steamcommunity.com/sharedfiles/filedetails/?id={summary['workshop_id']}")
-        print("Workshop changenote and steam-workshop/CHANGELOG.md were updated after upload.")
+        print("Workshop changenote, steam-workshop/CHANGELOG.md, and EnemyAlerter/meta.lua were updated after upload.")
     else:
         print(f"Dry run prepared for Workshop item {summary['workshop_id']} (version {summary['version']}).")
-        print(f"Staged {len(summary['lua_files'])} Lua files at {summary['staged_mod']}.")
+        print(f"Staged {len(summary['lua_files'])} Lua files at {summary['staged_mod']} with meta.lua version {summary['version']}.")
         print(f"Generated VDF: {summary['vdf_path']}")
         print("No upload or tracked-file change. Review the staged mod and VDF before using --publish.")
     return 0

@@ -111,6 +111,29 @@ INFO_ALERT.rounds_shown = 0
 INFO_ALERT:show()
 assert(#alerts == 0, "off mode hides enemy threat display")
 
+-- Unsupported enemy attacks stay hidden whenever enemy output is hidden, including Off
+-- or compact suppression with only status lines remaining.
+CONFIG.show_status_warning = true
+analyzer.status_summary = { has_active = true, line = "Status: ~10 Burn" }
+analyzer.unsupported_count = 1
+CONFIG.threat_display_mode = "off"
+alerts = {}
+INFO_ALERT:show()
+assert(#alerts == 1 and alerts[1].title == "Status", "off mode still shows status-only alert")
+assert(not alerts[1].content:find("Unsupported attack(s):", 1, true),
+    "off/status-only alert does not show unsupported enemy attack count")
+
+CONFIG.threat_display_mode = "compact"
+analyzer.damage_odds = { { odd = 50, damage = 4, approx = false } }
+alerts = {}
+INFO_ALERT:show()
+assert(#alerts == 1 and alerts[1].title == "Status", "compact irrelevant enemy output falls back to status-only")
+assert(not alerts[1].content:find("Unsupported attack(s):", 1, true),
+    "compact-suppressed status-only alert does not show unsupported enemy attack count")
+analyzer.status_summary = nil
+analyzer.unsupported_count = 0
+CONFIG.show_status_warning = false
+
 CONFIG.threat_display_mode = "auto"
 alerts = {}
 analyzer.damage_odds = { { odd = 100, damage = 20, approx = false } }

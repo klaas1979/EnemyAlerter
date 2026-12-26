@@ -152,6 +152,8 @@ STATUS = {
     }
 
     if player and player.child then
+      -- @ref LLP 0002.000#status-effect-estimation — burning tick destroys freeze/bleed children.
+      local burning_active = player:child(self.definitions.burning.child) ~= nil
       for _, definition in ipairs({
         self.definitions.bleed,
         self.definitions.poisoned,
@@ -162,7 +164,9 @@ STATUS = {
         self.definitions.disabled,
       }) do
         local child = player:child(definition.child)
-        if child then
+        local removed_by_burning = burning_active
+          and (definition.id == "bleed" or definition.id == "freeze")
+        if child and not removed_by_burning then
           local damage = 0
           local detail = {}
           if definition.kind == "dot" then
@@ -181,7 +185,7 @@ STATUS = {
             ticks = detail.ticks or 0,
           })
           table.insert(summary.active_names, definition.name)
-          table.insert(summary.active_ids, definition.id)
+          summary.active_ids[definition.id] = true
           summary.tick_damage = summary.tick_damage + damage
           summary.has_active = true
           if detail.armor_damage then

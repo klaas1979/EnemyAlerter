@@ -688,17 +688,36 @@ local watcher_result = ENEMY:analyze(watcher_enemy)
 assert(not watcher_result.unsupported and watcher_result.pattern == "watcher_self_destruct"
     and watcher_result.approximate, "watcher self-destruct is included as an approximate attack")
 assert(watcher_result.chance_to_hit == 100 and watcher_result.damage == 40,
-    "watcher self-destruct direct-hit explosion contributes its 40 damage")
+    "adjacent watcher self-destruct direct-hit explosion contributes its 40 damage")
+local far_watcher_enemy = make_enemy(2, {}, {}, { group = "demon", state = "watcher_idle" })
+far_watcher_enemy.data.is_watcher = true
+local far_watcher_result = ENEMY:analyze(far_watcher_enemy)
+assert(far_watcher_result.scripted_wait and far_watcher_result.damage == 0
+    and far_watcher_result.chance_to_hit == 0,
+    "watcher at distance >= 2 does not action-self-destruct")
 world.get_id = function(_, entity) return entity.blueprint_id end
 local fanatic_enemy = make_enemy(1, {}, {}, { group = "zombie", melee = 1 })
 fanatic_enemy.blueprint_id = "fanatic1"
 DIFFICULTY = 1
 local fanatic_result = ENEMY:analyze(fanatic_enemy)
-DIFFICULTY = nil
-world.get_id = nil
 assert(not fanatic_result.unsupported and fanatic_result.pattern == "fanatic_self_destruct"
     and fanatic_result.approximate, "fanatic self-destruct is included as an approximate attack")
 assert(fanatic_result.damage == 25, "fanatic self-destruct damage includes difficulty scaling (15 + 10*1)")
+local far_fanatic_enemy = make_enemy(2, {}, {}, { group = "zombie", melee = 1 })
+far_fanatic_enemy.blueprint_id = "fanatic1"
+local far_fanatic_result = ENEMY:analyze(far_fanatic_enemy)
+assert(far_fanatic_result.scripted_wait and far_fanatic_result.damage == 0,
+    "distant fanatic without an armed countdown does not explode immediately")
+far_fanatic_enemy.children.fanatic_attack = { attributes = { counter = 3 } }
+local pending_fanatic = ENEMY:analyze(far_fanatic_enemy)
+assert(pending_fanatic.scripted_wait and pending_fanatic.damage == 0,
+    "fanatic countdown below the final second still waits")
+far_fanatic_enemy.children.fanatic_attack.attributes.counter = 4
+local ticking_fanatic = ENEMY:analyze(far_fanatic_enemy)
+assert(not ticking_fanatic.scripted_wait and ticking_fanatic.damage == 25,
+    "fanatic countdown reaching the 5 s trigger is included conservatively")
+DIFFICULTY = nil
+world.get_id = nil
 
 -- All installed scripted do_attack callbacks are mapped to known approximate patterns.
 local scripted_callbacks = {

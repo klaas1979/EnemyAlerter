@@ -32,6 +32,10 @@ def make_repo(root):
     for relative in ("EnemyAlerter", "steam-workshop"):
         (root / relative).mkdir(parents=True)
     (root / "EnemyAlerter" / "main.lua").write_text("-- mod source\n", encoding="utf-8")
+    (root / "EnemyAlerter" / "meta.lua").write_text(
+        'meta = {\n    id = "Enemy Alerter",\n    version = "0.16",\n    workshop_id = 3354490087,\n}\n',
+        encoding="utf-8",
+    )
     (root / "EnemyAlerter" / "enemy_data.lua").write_text("-- local only\n", encoding="utf-8")
     (root / "steam-workshop" / "JH-stop-rushing-1-enemy.jpg").write_bytes(b"preview")
     (root / "steam-workshop" / "ea-definition.vdf").write_text(TEMPLATE, encoding="utf-8")
@@ -47,12 +51,16 @@ def test_dry_run_stages_files_without_mutating_tracked_release_notes():
         repo = make_repo(tmp)
         vdf_before = (repo / "steam-workshop" / "ea-definition.vdf").read_text(encoding="utf-8")
         changelog_before = (repo / "steam-workshop" / "CHANGELOG.md").read_text(encoding="utf-8")
+        meta_before = (repo / "EnemyAlerter" / "meta.lua").read_text(encoding="utf-8")
         summary = rw.release(repo=repo, version="0.17")
 
         stage = Path(summary["staged_mod"])
         assert summary["uploaded"] is False
-        assert summary["lua_files"] == ["main.lua"]
-        assert sorted(path.name for path in stage.iterdir()) == ["main.lua"]
+        assert summary["lua_files"] == ["main.lua", "meta.lua"]
+        assert sorted(path.name for path in stage.iterdir()) == ["main.lua", "meta.lua"]
+        staged_meta = (stage / "meta.lua").read_text(encoding="utf-8")
+        assert 'version = "0.17"' in staged_meta, "staged meta.lua carries the release version"
+        assert (repo / "EnemyAlerter" / "meta.lua").read_text(encoding="utf-8") == meta_before
         generated = Path(summary["vdf_path"]).read_text(encoding="utf-8")
         assert f'"contentfolder" "{stage}"' in generated
         assert '"changenote" "Version 0.17\n- Improve hazard warning clarity."' in generated
@@ -87,10 +95,12 @@ def test_successful_upload_promotes_changenote_and_changelog():
         assert seen["check"] is True
         updated_vdf = (repo / "steam-workshop" / "ea-definition.vdf").read_text(encoding="utf-8")
         updated_log = (repo / "steam-workshop" / "CHANGELOG.md").read_text(encoding="utf-8")
+        updated_meta = (repo / "EnemyAlerter" / "meta.lua").read_text(encoding="utf-8")
         assert '"changenote" "Version 0.17\n- Improve hazard warning clarity."' in updated_vdf
         assert "## Unreleased\n\n<!-- Add user-facing changes here before the next release. -->" in updated_log
         assert "## 0.17\n\n- Improve hazard warning clarity." in updated_log
         assert "## 0.16" in updated_log
+        assert 'version = "0.17"' in updated_meta, "successful upload updates tracked meta.lua version"
     print("Workshop successful upload metadata promotion OK")
 
 
@@ -101,8 +111,10 @@ def test_failed_upload_does_not_promote_notes():
         steamcmd.touch()
         template_path = repo / "steam-workshop" / "ea-definition.vdf"
         changelog_path = repo / "steam-workshop" / "CHANGELOG.md"
+        meta_path = repo / "EnemyAlerter" / "meta.lua"
         original_vdf = template_path.read_text(encoding="utf-8")
         original_log = changelog_path.read_text(encoding="utf-8")
+        original_meta = meta_path.read_text(encoding="utf-8")
         with patch.object(rw.subprocess, "run", side_effect=subprocess.CalledProcessError(1, ["steamcmd"])):
             try:
                 rw.release(repo=repo, version="0.17", publish=True, account="test-account", steamcmd=steamcmd)
@@ -112,6 +124,7 @@ def test_failed_upload_does_not_promote_notes():
                 raise AssertionError("failed SteamCMD upload was not propagated")
         assert template_path.read_text(encoding="utf-8") == original_vdf
         assert changelog_path.read_text(encoding="utf-8") == original_log
+        assert meta_path.read_text(encoding="utf-8") == original_meta
     print("Workshop failed upload preserves tracked notes OK")
 
 

@@ -351,39 +351,61 @@ ENEMY = {
       exalted_watcher = true,
     }
     -- @ref LLP 0002.000#scripted-attack-approximations — self-destruct damage is included conservatively as a direct hit.
+    -- Watchers only self-destruct in on_action when adjacent (`distance < 2`); fanatics explode when
+    -- adjacent or when their active fanatic_attack countdown is about to reach its 5 s trigger.
+    local function self_destruct_wait(pattern, weapon)
+      return {
+        handled = true,
+        pattern = pattern,
+        approximate = true,
+        unsupported = false,
+        wait = true,
+        weapon = weapon,
+      }
+    end
     if (enemy and enemy.data and enemy.data.is_watcher) or watcher_patterns[blueprint] then
       local attributes = { damage = 40, shots = 1, explosion = 2 }
       if blueprint == "cryowatcher" then
         attributes.slevel = { cold = 3 }
+      end
+      local weapon = synthetic_weapon(attributes, {
+        group = hash_name("env"),
+        damage_type = hash_name("slash"),
+      })
+      if not distance or distance >= 2 then
+        return self_destruct_wait("watcher_self_destruct", weapon)
       end
       return {
         handled = true,
         pattern = "watcher_self_destruct",
         approximate = true,
         unsupported = false,
-        weapon = synthetic_weapon(attributes, {
-          group = hash_name("env"),
-          damage_type = hash_name("slash"),
-        }),
+        weapon = weapon,
         explosion_targets = self.player_position,
       }
     end
     if blueprint == "fanatic1" then
       local difficulty = type(DIFFICULTY) == "number" and DIFFICULTY or 3
       difficulty = math.max(0, math.min(3, difficulty))
+      local weapon = synthetic_weapon({
+        damage = 15 + 10 * difficulty,
+        shots = 1,
+        explosion = 2,
+      }, {
+        group = hash_name("env"),
+        damage_type = hash_name("slash"),
+      })
+      local attack_child = enemy and enemy.child and enemy:child("fanatic_attack") or nil
+      local counter = attack_child and attack_child.attributes and attack_child.attributes.counter or 0
+      if (not distance or distance >= 2) and counter < 4 then
+        return self_destruct_wait("fanatic_self_destruct", weapon)
+      end
       return {
         handled = true,
         pattern = "fanatic_self_destruct",
         approximate = true,
         unsupported = false,
-        weapon = synthetic_weapon({
-          damage = 15 + 10 * difficulty,
-          shots = 1,
-          explosion = 2,
-        }, {
-          group = hash_name("env"),
-          damage_type = hash_name("slash"),
-        }),
+        weapon = weapon,
         explosion_targets = self.player_position,
       }
     end

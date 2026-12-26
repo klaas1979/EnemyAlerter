@@ -14,6 +14,15 @@ CONFIG = {
   map_downloaded = nil,
 }
 
+local THREAT_MODE_TO_CODE = { off = 0, auto = 1, compact = 2, detailed = 3 }
+local THREAT_CODE_TO_MODE = { [0] = "off", [1] = "auto", [2] = "compact", [3] = "detailed" }
+local PERSISTED_BOOLEAN_KEYS = {
+  "show_status_warning",
+  "show_rushing_alert",
+  "warn_flaming_movement",
+  "warn_toxic_movement",
+}
+
 -- @ref LLP 0000.000#jovisec-pda-integration — persist map download state like the original PDA trait attribute.
 CONFIG.get_map_state_entity = function(self)
   if not world or not world.get_player then
@@ -24,6 +33,66 @@ CONFIG.get_map_state_entity = function(self)
     return nil
   end
   return player:child("enemy_alerter_config")
+end
+
+-- @ref LLP 0000.000#jovisec-pda-integration — persist player settings in the saved config entity.
+CONFIG.persist_settings = function(self, config_entity)
+  local entity = config_entity or self:get_map_state_entity()
+  if not entity or not entity.attributes then
+    return
+  end
+  local attrs = entity.attributes
+  local code = THREAT_MODE_TO_CODE[self.threat_display_mode]
+  if code ~= nil then
+    attrs.threat_display_mode = code
+  end
+  for _, key in ipairs(PERSISTED_BOOLEAN_KEYS) do
+    attrs[key] = self[key] and 1 or 0
+  end
+end
+
+CONFIG.sync_from_entity = function(self, config_entity)
+  local entity = config_entity or self:get_map_state_entity()
+  if not entity or not entity.attributes then
+    return false
+  end
+  local attrs = entity.attributes
+  local changed = false
+  local code = attrs.threat_display_mode
+  if type(code) == "string" then
+    code = tonumber(code) or code
+  end
+  local mode = THREAT_CODE_TO_MODE[code]
+  if mode then
+    self.threat_display_mode = mode
+    self.show_enemy_cth = mode ~= "off"
+    changed = true
+  end
+  for _, key in ipairs(PERSISTED_BOOLEAN_KEYS) do
+    local value = attrs[key]
+    if value == 0 or value == 1 then
+      self[key] = value == 1
+      changed = true
+    elseif value == true or value == false then
+      self[key] = value
+      changed = true
+    end
+  end
+  return changed
+end
+
+CONFIG.set_threat_display_mode = function(self, mode, config_entity)
+  if not THREAT_MODE_TO_CODE[mode] then
+    mode = "auto"
+  end
+  self.threat_display_mode = mode
+  self.show_enemy_cth = mode ~= "off"
+  self:persist_settings(config_entity)
+end
+
+CONFIG.set_boolean_setting = function(self, key, value, config_entity)
+  self[key] = value and true or false
+  self:persist_settings(config_entity)
 end
 
 CONFIG.set_map_downloaded = function(self, downloaded)
@@ -84,7 +153,7 @@ end
 -- Helper function to create settings
 local function create_boolean_setting(name, id, desc, config_key, new_value)
   return create_setting(name, id, desc, function(self, config, entity, terminal)
-    CONFIG[config_key] = new_value
+    CONFIG:set_boolean_setting(config_key, new_value, config)
     LOGGER:debug(string.format("CONFIG.%s = %s", config_key, tostring(CONFIG[config_key])))
     terminal:show(config, entity, EA_SETTINGS)
   end)
@@ -106,8 +175,7 @@ end
 -- @ref LLP 0000.002#display-mode-off-switch-and-short-mode-relevance — Off/Auto/Compact/Detailed threat display modes.
 local function create_threat_mode_setting(name, id, desc, mode)
   return create_setting(name, id, desc, function(self, config, entity, terminal)
-    CONFIG.threat_display_mode = mode
-    CONFIG.show_enemy_cth = mode ~= "off"
+    CONFIG:set_threat_display_mode(mode, config)
     LOGGER:debug(string.format("CONFIG.threat_display_mode = %s", tostring(CONFIG.threat_display_mode)))
     terminal:show(config, entity, EA_SETTINGS)
   end)
@@ -316,9 +384,12 @@ EA_TERMINAL = {
   -- @param options A table of options to include in the terminal list.
   -- @param config The configuration object.
   -- @return A table representing the terminal list.
+  -- @ref LLP 0000.001#requirements — terminal title shows the installed meta.lua version.
   create_terminal_list = function(self, options, config)
+    local installed_version = (type(meta) == "table" and meta.version ~= nil)
+      and tostring(meta.version) or "unknown"
     local terminal_list = {
-      title = 'Enemy Alerter PDA - HellOS v0.18',
+      title = string.format('Enemy Alerter PDA - HellOS v%s', installed_version),
       size = coord(56, 0),
       fsize = 18,
     }
@@ -383,8 +454,18 @@ register_blueprint "enemy_alerter_config" {
   flags = { EF_NOPICKUP },
   attributes = {
     map_downloaded = -1, -- -1 unknown, 0 not downloaded, 1 downloaded (persisted in save)
+    threat_display_mode = -1, -- -1 unknown, 0 off, 1 auto, 2 compact, 3 detailed
+    show_status_warning = -1,
+    show_rushing_alert = -1,
+    warn_flaming_movement = -1,
+    warn_toxic_movement = -1,
   },
   callbacks = {
+    on_load = [=[
+            function(self)
+                CONFIG:sync_from_entity(self)
+            end
+        ]=],
     on_activate = [=[
             function(self, player, level, param, id)
                 EA_TERMINAL:activate_option(self, player, id)
@@ -394,6 +475,7 @@ register_blueprint "enemy_alerter_config" {
 }
 
 CONFIG.on_enter_level = function(self, reenter)
+  self:sync_from_entity()
   self.level_enter_dialog_displayed = false
   if reenter then return end
   local level = world:get_level()

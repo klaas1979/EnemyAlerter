@@ -39,7 +39,7 @@ Other features:
 - Confirmation dialog to move into a toxic cloud.
 - Integration with Jovisec PDA mod, sharing one trait slot.
 
-All features can be disabled; status warnings, rushing alerts, and flame/toxic confirmations have independent switches.
+All features can be disabled; status warnings, rushing alerts, and flame/toxic confirmations have independent switches. Settings are saved with the mod config entity, and the configuration terminal shows the installed version.
 
 This is an advisory estimate. Game-runtime behavior has not been smoke-tested in-game; approximate/unsupported paths are labelled in the UI. No guarantee for correctness."
 	"changenote"		"Version 0.18

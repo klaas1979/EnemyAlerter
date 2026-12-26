@@ -182,8 +182,8 @@ return {
     watcher_self_destruct = {
       status = "approximate",
       target = "player directly hit at blast centre (conservative assumption)",
-      selector = "watcher on_action/watch/self_destruct Lua callback, detected by data.is_watcher/blueprint id",
-      range = "self-destruct explosion radius 2; direct-hit assumption ignores self/player offset",
+      selector = "watcher on_action/watch/self_destruct Lua callback when distance < 2; detected by data.is_watcher/blueprint id",
+      range = "self-destruct explosion radius 2; direct-hit assumption ignores self/player offset; distance >= 2 is a zero-damage wait",
       attacks = "1 self-destruct explosion per firing model (approximate)",
       hit = "model includes guaranteed blast hit (100) with direct-hit assumption and evasion/splash_mod branches",
       damage = "watcher_self_destruct/cryowatcher_self_destruct damage 40; cryowatcher carries cold slevel 3",
@@ -193,8 +193,8 @@ return {
     fanatic_self_destruct = {
       status = "approximate",
       target = "player directly hit at blast centre (conservative assumption)",
-      selector = "fanatic1 on_action standard_ai + self_destruct callback; detected by blueprint id",
-      range = "self-destruct explosion radius 2; direct-hit assumption ignores self/player offset",
+      selector = "fanatic1 on_action standard_ai + self_destruct callback when distance < 2 or fanatic_attack counter >= 4; detected by blueprint id",
+      range = "self-destruct explosion radius 2; direct-hit assumption ignores self/player offset; non-triggering turns wait",
       attacks = "1 self-destruct explosion per firing model (approximate)",
       hit = "model includes guaranteed blast hit (100) with direct-hit assumption and evasion/splash_mod branches",
       damage = "fanatic_self_destruct damage 15 + 10*min(DIFFICULTY,3), defaulting to max difficulty bonus 3 conservatively",
