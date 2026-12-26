@@ -191,24 +191,6 @@ ENEMY = {
       end,
 
       ---@diagnostic disable-next-line: redefined-local
-      weapon_chance_to_hit = function(self)
-        local result = 1.0
-        if self.min_distance and self.distance < self.min_distance then
-          result = (self.min_distance - self.distance) / self.min_distance
-        elseif self.max_distance and self.distance > self.max_distance then
-          result = 0.0
-        elseif self.opt_distance and self.max_distance and self.distance > self.opt_distance then
-          local steps = (self.max_distance - self.opt_distance)
-          result = (steps - (self.distance - self.opt_distance)) / steps
-        elseif self.opt_distance and self.distance <= self.opt_distance then
-          result = 1.0
-        elseif self.distance > 1.5 then
-          result = 0.0
-        end
-        return result
-      end,
-
-      ---@diagnostic disable-next-line: redefined-local
       tostring = function(self)
         return string.format(
           "wpn_dxs=%ix%i dmg_mult=%.2f calc_dmg=%i cth=%.f%% dst=%.1f rng=%i/%i/%i, cov=%.2f, shotgun=%s",
@@ -1267,11 +1249,4 @@ ENEMY = {
     end
   end,
 
-  shotgun_damage = function(self, enemy_data)
-    -- Legacy helper kept for compatibility; analyze() uses the decoded spread entry/range path.
-    LOGGER:trace("Shotgun dmg=" ..
-      enemy_data:weapon_chance_to_hit() .. "*" .. enemy_data.damage)
-    enemy_data.damage = math.floor(enemy_data:weapon_chance_to_hit() * enemy_data.damage)
-    LOGGER:debug("Shotgun dmg=" .. enemy_data.damage)
-  end,
 }

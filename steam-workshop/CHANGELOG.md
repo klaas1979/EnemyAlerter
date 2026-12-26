@@ -6,7 +6,7 @@
 - Reworked the threat display: DIE now shows the total death probability, damage categories sum all matching outcomes, and Detailed adds current-health ranges such as `3/4 28% (75-99 HP)`.
 - Compact mode uses two short lines with DIE in the title and only appears while relevant risk exists: any positive death chance, or at least a 1% chance of losing at least 10% of current health.
 - Approximate marking now follows each damage band: `~` before a probability only appears when positive damage from an approximate attack contributes, rather than marking exact categories too. The below-10% remainder is now labelled `<1/10`.
-- Status names are shorter (`Bleed`, `Poison`, `Burn`, `Acid`, `Freeze`, `Disrupt`, `Disable`); status warnings remain independently toggleable.
+- Status names are shorter (`Bleed`, `Poison`, `Burn`, `Acid`, `Freeze`, `Disrupt`, `Disable`); status warnings remain independently toggleable. Active damage-over-time estimates now match the game's tick rates over the next normal action: Poison, Acid and Burn tick once per second, and Bleed every 3 seconds.
 - Threat estimates now make conservative assumptions for uncertain geometry: shotguns assume the player is in the cone, beams/rails use direct damage without overkill, and explosive attacks assume a direct hit. Scripted explosion evasion halving and splash modifiers are included, watcher/fanatic self-destruct damage and deployed adjacent boss stomp are included as approximations, missing weapon range data falls back sensibly, and secondary smoke/flame/curse/aura effects are excluded from the estimate.
 
 <!-- Add user-facing changes here before the next release. -->

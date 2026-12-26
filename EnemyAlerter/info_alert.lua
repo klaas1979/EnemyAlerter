@@ -148,20 +148,6 @@ INFO_ALERT = {
     self.size_x = self.title:len() + 2
   end,
 
-  create_long_content_enemies = function(self)
-    for i, e in pairs(self.analyzer.enemies) do
-      local line
-      if e.shots > 1 then
-        line = string.format("%ix%i (%.f%%)", e.damage, e.shots, e.chance_to_hit)
-      else
-        line = string.format("%i (%.f%%)", e.damage, e.chance_to_hit)
-      end
-      self:calculate_size_x(line)
-      if i > 1 then self.content = self.content .. "\n" end
-      self.content = self.content .. line
-    end
-  end,
-
   -- @ref LLP 0000.002#current-display-contract — health-relative category aggregation from damage_odds.
   -- @ref LLP 0000.002#damage-range-vs-probability — summed category probabilities and current-health HP ranges.
   create_content_odds = function(self)
@@ -298,20 +284,6 @@ INFO_ALERT = {
     end
     self.title = title
     self.size_x = self.title:len() + 3
-  end,
-
-  create_short_content_enemies = function(self)
-    for i, e in pairs(self.analyzer.enemies) do
-      local line
-      if e.shots > 1 then
-        line = string.format("%ix%i %.f%%", e.damage, e.shots, e.chance_to_hit)
-      else
-        line = string.format("%i %.f%%", e.damage, e.chance_to_hit)
-      end
-      self:calculate_size_x(line)
-      if i > 1 then self.content = self.content .. "\n" end
-      self.content = self.content .. line
-    end
   end,
 
   calculate_size_x = function(self, line)

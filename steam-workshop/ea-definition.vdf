@@ -25,7 +25,7 @@ Enemy threat display:
 - DIE is the total chance that the modeled damage until your next action reaches or exceeds your current health. 3/4, 1/2, 1/4, /10 and <1/10 are current-health damage ranges; each percentage is the summed chance of all outcomes in that range.
 - Compact mode uses two short lines and puts DIE in the title. It only appears while relevant risk exists: any positive death chance, or at least a 1% chance of losing at least 10% of your current health.
 - A leading ~ before a probability means that positive damage from an approximate attack contributes to that category (for example scripted attacks or self-destruct behavior with simplified timing or targeting). Exact-only categories remain unmarked. ~ is not a general marker for estimates.
-- Active status effects appear separately, for example Status: ~75 Bleed, Poison, Burn, Acid, Freeze, Disrupt, Disable; newly possible status risks appear on a separate New: line. Status warnings have their own toggle.
+- Active status effects appear separately, for example Status: ~75 Bleed, Poison, Burn, Acid, Freeze, Disrupt, Disable; the estimate covers the next normal action window (Poison/Acid/Burn tick once per second, Bleed every 3 seconds), and newly possible status risks appear on a separate New: line. Status warnings have their own toggle.
 - Unsupported attacks are counted in Unsupported attack(s): N and are excluded from the exact estimate.
 - Friendly/pet entities and disabled/stunned enemies are excluded from threat odds.
 

@@ -1,4 +1,5 @@
 -- @ref LLP 0002.000#status-effect-estimation — approximate active/new status summary model.
+-- @ref LLP 0002.000#status-timer-contract — installed on_timer values are 10 ms units (100 = 1 s, 300 = 3 s).
 local function attribute(entity, name, group)
   if entity and entity.attribute then
     if group ~= nil then
@@ -27,26 +28,28 @@ local function truncate(value)
 end
 
 STATUS = {
-  -- Assumption for Lua-model estimation: next player action window is one base
-  -- 100 ms action. This is documented as approximate until timer phase is exposed.
-  window_ms = 100,
+  -- Normal base player action window (1 second). Installed status on_timer
+  -- callbacks return 10 ms units: 100 = 1 s, 300 = 3 s. Exact timer phase and
+  -- slowed-action duration are not exposed through the Lua status API, so tick
+  -- timing stays approximate.
+  window_ms = 1000,
 
   definitions = {
     bleed = {
       id = "bleed", name = "Bleed", child = "bleed", kind = "dot",
-      resist = "bleed", damage_type = "internal", interval = 300, decay = true, max_ticks = nil,
+      resist = "bleed", damage_type = "internal", interval = 3000, decay = true, max_ticks = nil,
     },
     poisoned = {
       id = "poisoned", name = "Poison", child = "poisoned", kind = "dot",
-      resist = "toxin", damage_type = "poison", interval = 100, decay = true,
+      resist = "toxin", damage_type = "poison", interval = 1000, decay = true,
     },
     burning = {
       id = "burning", name = "Burn", child = "burning", kind = "dot",
-      resist = "ignite", damage_type = "fire", interval = 100, decay = true, cap = 50, uses_rmod = true,
+      resist = "ignite", damage_type = "fire", interval = 1000, decay = true, cap = 50, uses_rmod = true,
     },
     acided = {
       id = "acided", name = "Acid", child = "acided", kind = "dot",
-      resist = "acid", damage_type = "acid", interval = 100, decay = false,
+      resist = "acid", damage_type = "acid", interval = 1000, decay = false,
     },
     freeze = { id = "freeze", name = "Freeze", child = "freeze", kind = "control" },
     disrupted = { id = "disrupted", name = "Disrupt", child = "disrupted", kind = "control" },

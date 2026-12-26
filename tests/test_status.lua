@@ -1,5 +1,6 @@
 -- Run with: lua tests/test_status.lua
 -- @ref LLP 0002.000#status-effect-estimation — active/new status model and info-alert lines.
+-- @ref LLP 0002.000#status-timer-contract — one DOT tick per normal 1 s action window.
 
 LOGGER = {
     debug = function() end,
@@ -60,28 +61,31 @@ children = {
 local summary = STATUS:analyze(player, {
     { new_status_risks = { { id = "bleed", name = "Bleed" }, { id = "disrupted", name = "Disrupt" } } },
 })
-approx(summary.entries[1].damage, 10, "bleed next tick deals its current amount")
-approx(summary.entries[1].ticks, 1, "bleed has one approximate tick in a 100 ms window")
-approx(summary.entries[2].damage, 10, "poisoned next tick deals its current amount")
-approx(summary.entries[3].damage, 50, "burning tick damage caps at 50")
-approx(summary.entries[4].damage, 5, "acided tick deals its amount")
-approx(summary.tick_damage, 75, "active status damage estimate sums DOT ticks")
+approx(summary.entries[1].damage, 10, "bleed ticks every 3 s; one tick in the normal 1000 ms action window")
+approx(summary.entries[1].ticks, 1, "bleed has one approximate tick in a 1000 ms window")
+approx(summary.entries[2].damage, 10, "poison ticks once per second in a 1000 ms window")
+approx(summary.entries[2].ticks, 1, "poison has one approximate tick in a 1000 ms window")
+approx(summary.entries[3].damage, 50, "burning caps at 50 and ticks once per second in a 1000 ms window")
+approx(summary.entries[3].ticks, 1, "burning has one approximate tick in a 1000 ms window")
+approx(summary.entries[4].damage, 5, "acid ticks once per second in a 1000 ms window")
+approx(summary.entries[4].ticks, 1, "acid has one approximate tick in a 1000 ms window")
+approx(summary.tick_damage, 75, "active status damage estimate sums one tick of each DOT")
 assert(summary.has_active, "active statuses present")
 assert(summary.has_new, "new status risks present")
 assert(summary.line == "Status: ~75 Bleed, Poison, Burn, Acid, Freeze, Disrupt, Disable",
     "one active status summary line has approximate damage marker and compact names")
 assert(summary.new_line == "New: Bleed, Disrupt", "new status risk is shown separately")
 
--- Longer window: bleed interval 300 ms -> 1 tick; poisoned interval 100 ms -> 3 ticks with 1 decay/tick.
-STATUS.window_ms = 300
+-- Longer window: bleed interval 3 s -> 1 tick; poison interval 1 s -> 3 ticks with 1 decay/tick.
+STATUS.window_ms = 3000
 children = {
     bleed = { attributes = { amount = 10 } },
     poisoned = { attributes = { amount = 10 } },
 }
 local six = STATUS:analyze(player, nil)
-approx(six.entries[1].damage, 10, "bleed 300 ms window still estimates one tick (phase approximate)")
-approx(six.entries[2].damage, 27, "poisoned 300 ms window ticks 10, 9, 8 (max-1 decay each tick)")
-STATUS.window_ms = 100
+approx(six.entries[1].damage, 10, "bleed 3 s window still estimates one tick (phase approximate)")
+approx(six.entries[2].damage, 27, "poisoned 3 s window ticks 10, 9, 8 (max-1 decay each tick)")
+STATUS.window_ms = 1000
 
 -- Burning uses ignite resist minus rmod for decay, while tick damage still uses capped current amount.
 children = { burning = { attributes = { amount = 60, rmod = 0 } } }
@@ -105,8 +109,8 @@ player.attributes.resist.acid = 0
 player.attributes.resist.ignite = 0
 local armor_state_in = { slots = { { name = "armor", health_current = 100, health_max = 100 } } }
 local with_armor = STATUS:analyze(player, nil, armor_state_in)
-assert(with_armor.entries[2].armor_damage == 15, "acided tick armor_damage 3 * 5 = 15")
-assert(with_armor.entries[1].armor_damage == 4, "burning tick armor_damage 1 * 4 = 4")
+assert(with_armor.entries[2].armor_damage == 15, "acided one tick armor_damage 5 * 3 = 15")
+assert(with_armor.entries[1].armor_damage == 4, "burning one tick armor_damage 4 * 1 = 4")
 assert(with_armor.armor_damage == 19, "status armor depletion sums active tick armor damage")
 assert(with_armor.armor_state_after.slots[1].health_current == 81,
     "armor_state_after reflects sequential status tick armor depletion")

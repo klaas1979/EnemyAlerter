@@ -35,6 +35,7 @@ lua tests/test_performance.lua
 lua tests/test_info_alert.lua
 lua tests/test_map_download.lua
 lua tests/test_ui_layer_model.lua
+lua tests/test_config_terminal.lua
 python3 tests/test_release_workshop.py
 ```
 
