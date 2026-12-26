@@ -58,7 +58,7 @@ children = {
     disabled = {},
 }
 local summary = STATUS:analyze(player, {
-    { new_status_risks = { { id = "bleed", name = "Bleeding" }, { id = "disrupted", name = "Disrupted" } } },
+    { new_status_risks = { { id = "bleed", name = "Bleed" }, { id = "disrupted", name = "Disrupt" } } },
 })
 approx(summary.entries[1].damage, 10, "bleed next tick deals its current amount")
 approx(summary.entries[1].ticks, 1, "bleed has one approximate tick in a 100 ms window")
@@ -68,9 +68,9 @@ approx(summary.entries[4].damage, 5, "acided tick deals its amount")
 approx(summary.tick_damage, 75, "active status damage estimate sums DOT ticks")
 assert(summary.has_active, "active statuses present")
 assert(summary.has_new, "new status risks present")
-assert(summary.line == "Status: ~75 Bleeding, Poisoned, Burning, Acid, Frozen/Chilled, Disrupted, Disabled",
-    "one active status summary line has approximate damage marker and names")
-assert(summary.new_line == "New: Bleeding, Disrupted", "new status risk is shown separately")
+assert(summary.line == "Status: ~75 Bleed, Poison, Burn, Acid, Freeze, Disrupt, Disable",
+    "one active status summary line has approximate damage marker and compact names")
+assert(summary.new_line == "New: Bleed, Disrupt", "new status risk is shown separately")
 
 -- Longer window: bleed interval 300 ms -> 1 tick; poisoned interval 100 ms -> 3 ticks with 1 decay/tick.
 STATUS.window_ms = 300
@@ -96,7 +96,7 @@ player.attributes.resist.toxin = 100
 children = { bleed = { attributes = { amount = 10 } }, poisoned = { attributes = { amount = 10 } } }
 local immune = STATUS:analyze(player, nil)
 approx(immune.tick_damage, 0, "100% status resistance blocks bleed/poison tick damage")
-assert(immune.has_active and immune.line == "Status: ~0 Bleeding, Poisoned",
+assert(immune.has_active and immune.line == "Status: ~0 Bleed, Poison",
     "immune statuses remain listed with ~0 estimate")
 
 -- Status ticks deplete armor through the shared damage_armor path (acid armor_damage 3, fire 1).
@@ -138,6 +138,8 @@ assert(alerts[1].title == "Status", "status-only alert uses Status title")
 assert(alerts[1].content == summary.line .. "\n" .. summary.new_line,
     "status-only alert contains active line and separate new-risk line")
 assert(alerts[1].content:find("~75", 1, true), "approximate status damage carries ~ marker")
+assert(alerts[1].content:find("Bleed, Poison, Burn, Acid, Freeze, Disrupt, Disable", 1, true),
+    "status names are compact")
 
 CONFIG.show_status_warning = false
 INFO_ALERT:show()
@@ -150,6 +152,7 @@ assert(#alerts == 1, "level-up guard suppresses all info-alert displays includin
 analyzer.will_level_up = function() return false end
 
 -- Enemy info visible: existing odds lines precede appended status lines.
+-- @ref LLP 0000.002#current-display-contract — status/new/unsupported lines append after damage lines.
 alerts = {}
 analyzer.visible_enemies = function() return 1 end
 analyzer.prev_visible_enemies = function() return 1 end
@@ -160,9 +163,9 @@ INFO_ALERT.rounds_shown = 0
 INFO_ALERT:show()
 assert(#alerts == 1, "combined enemy/status alert shown")
 assert(alerts[1].title:find("1", 1, true), "enemy title retained when enemy info is shown")
-assert(alerts[1].content:find("~4", 1, true), "approximate damage band is marked with ~")
+assert(alerts[1].content:find("<1/10 ~50% (1-9 HP)", 1, true), "approximate damage band is marked with ~")
 assert(alerts[1].content:find("Status: ~75", 1, true), "status summary appended to enemy odds")
-assert(alerts[1].content:find("New: Bleeding, Disrupted", 1, true), "new status line appended separately")
+assert(alerts[1].content:find("New: Bleed, Disrupt", 1, true), "new status line appended separately")
 assert(alerts[1].content:find("Unsupported attack(s): 1", 1, true), "unsupported attack count is surfaced")
 
 print("status model and info alert tests: ok")

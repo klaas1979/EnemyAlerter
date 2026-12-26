@@ -5,6 +5,7 @@ nova.require "runlog"
 -- @ref LLP 0000.000#confirmed-invariants — preserve default-on info and independent warning controls.
 CONFIG = {
   show_enemy_cth = true,
+  threat_display_mode = "auto",
   show_status_warning = true,
   show_rushing_alert = true,
   warn_flaming_movement = true,
@@ -102,14 +103,26 @@ local function create_cancel_option(id)
   }
 end
 
+-- @ref LLP 0000.002#display-mode-off-switch-and-short-mode-relevance — Off/Auto/Compact/Detailed threat display modes.
+local function create_threat_mode_setting(name, id, desc, mode)
+  return create_setting(name, id, desc, function(self, config, entity, terminal)
+    CONFIG.threat_display_mode = mode
+    CONFIG.show_enemy_cth = mode ~= "off"
+    LOGGER:debug(string.format("CONFIG.threat_display_mode = %s", tostring(CONFIG.threat_display_mode)))
+    terminal:show(config, entity, EA_SETTINGS)
+  end)
+end
+
 -- Define settings using the helper functions
 local EA_SETTINGS_INFO_SCREEN = {
-  create_boolean_setting('{RDisable} Info Alert for Enemy danger', "show_cth_no",
-    "Disable the info notification PDA with the odds to be hit.",
-    "show_enemy_cth", false),
-  create_boolean_setting('{YEnable} Info Alert for Enemy danger', "show_cth_yes",
-    "Enable the info notification PDA with the odds to be hit.",
-    "show_enemy_cth", true),
+  create_threat_mode_setting('{ROff} threat display', "threat_mode_off",
+    "Hide the enemy threat display; status warnings remain independent.", "off"),
+  create_threat_mode_setting('{YAuto} threat display', "threat_mode_auto",
+    "Show detailed initially, then compact while relevant.", "auto"),
+  create_threat_mode_setting('Compact threat display', "threat_mode_compact",
+    "Show the two-line compact threat display when relevant.", "compact"),
+  create_threat_mode_setting('Detailed threat display', "threat_mode_detailed",
+    "Always show the detailed threat display with HP ranges.", "detailed"),
   create_cancel_option("enemy_info_cancel"),
 }
 
@@ -240,8 +253,8 @@ EA_SETTINGS = {
   },
   --]]
 
-  create_static_setting_entry("Enemy info screen", "enemy_info_config",
-    "Configure the enemy info screen", EA_SETTINGS_INFO_SCREEN),
+  create_static_setting_entry("Enemy threat display", "enemy_info_config",
+    "Configure Off/Auto/Compact/Detailed threat display mode", EA_SETTINGS_INFO_SCREEN),
 
   create_static_setting_entry("Status effect warning", "status_warning_config",
     "Configure active and newly-applied status warnings", EA_SETTINGS_STATUS_WARNING),

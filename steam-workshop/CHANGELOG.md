@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Threat estimates now use conservative assumptions for uncertain geometry: shotguns assume the player is targeted in the cone, beams/rails use their damage without overkill, and explosive attacks assume a direct hit at the blast centre. Scripted explosion evasion halving and splash modifiers are included, watcher/fanatic self-destruct damage is included as an approximation, deployed adjacent boss stomp is included as an extra approximate attack, missing weapon range data falls back sensibly (archreaver fireball 2/9), and secondary effects are excluded from the estimate.
+- The enemy threat display now supports Off/Auto/Compact/Detailed modes, shows true cumulative damage-category and death probabilities, adds current-health HP ranges in detailed mode, uses a two-line compact view with relevance filtering, marks approximate contributions per band, uses compact status names, and labels the below-10% remainder `<1/10`.
 
 <!-- Add user-facing changes here before the next release. -->
 

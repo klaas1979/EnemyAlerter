@@ -36,6 +36,39 @@ INFO_ALERT = {
     self.ui_guard_installed = true
   end,
 
+  display_mode = function(self)
+    local mode = self.config and self.config.threat_display_mode
+    if type(mode) == "string" then
+      mode = string.lower(mode)
+      if mode == "off" or mode == "auto" or mode == "compact" or mode == "detailed" then
+        return mode
+      end
+    end
+    -- Backward-compatible fallback for older config callers/tests.
+    if self.config and self.config.show_enemy_cth == false then
+      return "off"
+    end
+    return "auto"
+  end,
+
+  format_percent = function(self, odd)
+    if odd and odd > 0 and odd < 1 then
+      return "<1%"
+    end
+    return string.format("%.0f%%", odd or 0)
+  end,
+
+  format_compact_entry = function(self, label, entry)
+    local approx = entry.approx and "~" or ""
+    return string.format("%s %s%s", label, approx, self:format_percent(entry.odd))
+  end,
+
+  append_line = function(self, line)
+    self:calculate_size_x(line)
+    if string.len(self.content) > 0 then self.content = self.content .. "\n" end
+    self.content = self.content .. line
+  end,
+
   show = function(self)
     -- @ref LLP 0001#desired-outcome — don't create another alert during a menu-opening action.
     -- @ref LLP 0000.000#callback-and-alert-lifecycle — keep alert operations within the UI lifecycle contract.
@@ -48,7 +81,17 @@ INFO_ALERT = {
     self.title = ""
     self.content = ""
 
-    local show_enemies = self.config.show_enemy_cth and self.analyzer:visible_enemies() > 0
+    local mode = self:display_mode()
+    local compact = mode == "compact" or (mode == "auto" and self.rounds_shown > 3)
+    local enemy_candidates = mode ~= "off" and self.analyzer:visible_enemies() > 0
+    local result = nil
+    local show_enemies = enemy_candidates
+    if enemy_candidates then
+      result = self:create_content_odds()
+      if compact and not self:threat_is_relevant(result) then
+        show_enemies = false
+      end
+    end
     local status_summary = nil
     if self.config.show_status_warning then
       status_summary = self.analyzer.status_summary
@@ -56,15 +99,15 @@ INFO_ALERT = {
     local show_status = status_summary and (status_summary.has_active or status_summary.has_new)
 
     -- @ref LLP 0002.000#status-effect-estimation — status lines obey the level-up guard and can show without enemies.
+    -- @ref LLP 0000.002#display-mode-off-switch-and-short-mode-relevance — mode selection and compact relevance filter.
     if self.analyzer:will_level_up() == false and (show_enemies or show_status) then
       if show_enemies then
-        local result = self:create_content_odds()
-        if self.rounds_shown <= 3 then
-          self:create_long_title()
-          self:add_damage_lines(result, self.add_dmg_line_long)
+        if compact then
+          self:create_short_title(result.die)
+          self:add_compact_damage_lines(result)
         else
-          self:create_short_title()
-          self:add_damage_lines(result, self.add_dmg_line_short)
+          self:create_long_title()
+          self:add_detailed_damage_lines(result)
         end
         self:set_shown_alert()
       else
@@ -119,101 +162,141 @@ INFO_ALERT = {
     end
   end,
 
+  -- @ref LLP 0000.002#current-display-contract — health-relative category aggregation from damage_odds.
+  -- @ref LLP 0000.002#damage-range-vs-probability — summed category probabilities and current-health HP ranges.
   create_content_odds = function(self)
-    local health = self.analyzer.health_current
+    local health = self.analyzer.health_current or 0
     local result = {}
-    local has_odd = false
-    for i, dmg_odd in pairs(self.analyzer.damage_odds) do
-      LOGGER:trace("create_content_odds for=" .. dmg_odd.odd .. "%=" .. dmg_odd.damage)
-      if dmg_odd.odd >= 1 and dmg_odd.damage >= health then result.die = dmg_odd end
-      if dmg_odd.damage >= (health * 3 / 4) and dmg_odd.damage < health then
-        result.health75 = dmg_odd
-        has_odd = true
+    local function add_band(slot, dmg_odd)
+      local odd = dmg_odd.odd or 0
+      if odd <= 0 then return end
+      local entry = result[slot]
+      if not entry then
+        entry = { odd = 0, approx = false }
+        result[slot] = entry
       end
-      if dmg_odd.odd >= 1 and dmg_odd.damage >= (health * 1 / 2) and dmg_odd.damage < (health * 3 / 4) then
-        result.health50 = dmg_odd
-        has_odd = true
-      end
-      if dmg_odd.odd >= 1 and dmg_odd.damage >= (health * 1 / 4) and dmg_odd.damage < (health * 1 / 2) then
-        result.health25 = dmg_odd
-        has_odd = true
-      end
-      if dmg_odd.odd >= 1 and dmg_odd.damage >= (health * 1 / 10) and dmg_odd.damage < (health * 1 / 4) then
-        result.health10 = dmg_odd
-        has_odd = true
-      end
+      entry.odd = entry.odd + odd
+      entry.approx = entry.approx or (dmg_odd.approx == true)
     end
-    if has_odd == false then
-      if #self.analyzer.damage_odds > 0 then
-        LOGGER:trace("adding odd=" ..
-          self.analyzer.damage_odds[1].odd .. "%=" .. self.analyzer.damage_odds[1].damage)
-        result.other = self.analyzer.damage_odds[1]
-      else
-        LOGGER:trace("no odds adding empty one")
-        result.other = { odd = 0, damage = 0 }
+    for _, dmg_odd in ipairs(self.analyzer.damage_odds or {}) do
+      local damage = dmg_odd.damage or 0
+      if damage > 0 then
+        local slot = "other"
+        if damage >= health then
+          slot = "die"
+        elseif damage >= health * 0.75 then
+          slot = "health75"
+        elseif damage >= health * 0.5 then
+          slot = "health50"
+        elseif damage >= health * 0.25 then
+          slot = "health25"
+        elseif damage >= health * 0.10 then
+          slot = "health10"
+        end
+        add_band(slot, dmg_odd)
       end
-    else
     end
     return result
   end,
 
-  add_damage_lines = function(self, result, format_function)
-    if result.die then
-      format_function(self, result.die.odd, result.die.damage, "DIE", "R", result.die.approx)
-    end
-    if result.health75 then
-      format_function(self, result.health75.odd, result.health75.damage,
-        "3/4", "Y", result.health75.approx)
-    end
-    if result.health50 then
-      format_function(self, result.health50.odd, result.health50.damage,
-        "1/2", "Y", result.health50.approx)
-    end
-    if result.health25 then
-      format_function(self, result.health25.odd, result.health25.damage,
-        "1/4", nil, result.health25.approx)
-    end
-    if result.health10 then
-      format_function(self, result.health10.odd, result.health10.damage,
-        "/10", nil, result.health10.approx)
-    end
-    if result.other then
-      format_function(self, result.other.odd, result.other.damage,
-        "Atk", nil, result.other.approx)
-    end
-  end,
-  add_dmg_line_long = function(self, odd, damage, text, color, approx)
-    local prefix = approx and "~" or ""
-    local line = ""
-    if text and color then
-      line = string.format("{%s%s} %.f%% %s%i", color, text, odd, prefix, damage)
-    elseif text then
-      line = string.format("%s %.f%% %s%i", text, odd, prefix, damage)
-    else
-      line = string.format("%.f%% %s%i", odd, prefix, damage)
-    end
-    self:calculate_size_x(line)
-    if string.len(self.content) > 0 then self.content = self.content .. "\n" end
-    self.content = self.content .. line
+  band_ranges = function(self, health)
+    local h = health or 0
+    return {
+      die = { min_damage = math.ceil(h), max_damage = nil },
+      health75 = { min_damage = math.ceil(h * 0.75), max_damage = math.ceil(h) - 1 },
+      health50 = { min_damage = math.ceil(h * 0.50), max_damage = math.ceil(h * 0.75) - 1 },
+      health25 = { min_damage = math.ceil(h * 0.25), max_damage = math.ceil(h * 0.50) - 1 },
+      health10 = { min_damage = math.ceil(h * 0.10), max_damage = math.ceil(h * 0.25) - 1 },
+      other = { min_damage = 1, max_damage = math.ceil(h * 0.10) - 1 },
+    }
   end,
 
-  add_dmg_line_short = function(self, odd, damage, text, color, approx)
-    local prefix = approx and "~" or ""
-    local line = ""
-    if text and color then
-      line = string.format("{%s%s} %s%.f%%", color, text, prefix, odd)
-    elseif text then
-      line = string.format("%s %s%.f%%", text, prefix, odd)
-    else
-      line = string.format("%s%.f%%", prefix, odd)
+  format_hp_range = function(self, range)
+    if not range or not range.min_damage then return "" end
+    if range.max_damage == nil then
+      return string.format("(%d+ HP)", range.min_damage)
     end
-    self:calculate_size_x(line)
-    if string.len(self.content) > 0 then self.content = self.content .. "\n" end
-    self.content = self.content .. line
+    if range.max_damage < range.min_damage then
+      return ""
+    end
+    if range.min_damage == range.max_damage then
+      return string.format("(%d HP)", range.min_damage)
+    end
+    return string.format("(%d-%d HP)", range.min_damage, range.max_damage)
   end,
 
-  create_short_title = function(self)
-    self.title = string.format("{R%i} %s", self.analyzer:visible_enemies(), "En.")
+  threat_is_relevant = function(self, result)
+    if result and result.die and (result.die.odd or 0) > 0 then
+      return true
+    end
+    for _, slot in ipairs({ "health75", "health50", "health25", "health10" }) do
+      local entry = result and result[slot]
+      if entry and (entry.odd or 0) >= 1 then
+        return true
+      end
+    end
+    return false
+  end,
+
+  -- @ref LLP 0000.002#damage-range-vs-probability — detailed mode: consequence label, probability, HP range.
+  add_detailed_damage_lines = function(self, result)
+    local health = self.analyzer.health_current or 0
+    local ranges = self:band_ranges(health)
+    local specs = {
+      { key = "die", label = "DIE", color = "R" },
+      { key = "health75", label = "3/4", color = "Y" },
+      { key = "health50", label = "1/2", color = "Y" },
+      { key = "health25", label = "1/4" },
+      { key = "health10", label = "/10" },
+      { key = "other", label = "<1/10" },
+    }
+    for _, spec in ipairs(specs) do
+      local entry = result[spec.key]
+      if entry and (entry.odd or 0) > 0 then
+        local label = spec.label
+        if spec.color then
+          label = "{" .. spec.color .. label .. "}"
+        end
+        local line = string.format("%s %s%s", label, entry.approx and "~" or "",
+          self:format_percent(entry.odd))
+        local range_text = self:format_hp_range(ranges[spec.key])
+        if range_text ~= "" then
+          line = line .. " " .. range_text
+        end
+        self:append_line(line)
+      end
+    end
+  end,
+
+  -- @ref LLP 0000.002#display-mode-off-switch-and-short-mode-relevance — compact: DIE in title, two body lines.
+  add_compact_damage_lines = function(self, result)
+    local line1 = {}
+    local line2 = {}
+    local function add_part(parts, key, label)
+      local entry = result[key]
+      if entry and (entry.odd or 0) > 0 then
+        table.insert(parts, self:format_compact_entry(label, entry))
+      end
+    end
+    add_part(line1, "health75", "3/4")
+    add_part(line1, "health50", "1/2")
+    add_part(line2, "health25", "1/4")
+    add_part(line2, "health10", "/10")
+    add_part(line2, "other", "<1/10")
+    if #line1 > 0 then
+      self:append_line(table.concat(line1, " · "))
+    end
+    if #line2 > 0 then
+      self:append_line(table.concat(line2, " · "))
+    end
+  end,
+
+  create_short_title = function(self, die_entry)
+    local title = string.format("{R%i} %s", self.analyzer:visible_enemies(), "En.")
+    if die_entry and (die_entry.odd or 0) > 0 then
+      title = title .. " · " .. self:format_compact_entry("DIE", die_entry)
+    end
+    self.title = title
     self.size_x = self.title:len() + 3
   end,
 

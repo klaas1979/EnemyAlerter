@@ -33,24 +33,24 @@ STATUS = {
 
   definitions = {
     bleed = {
-      id = "bleed", name = "Bleeding", child = "bleed", kind = "dot",
+      id = "bleed", name = "Bleed", child = "bleed", kind = "dot",
       resist = "bleed", damage_type = "internal", interval = 300, decay = true, max_ticks = nil,
     },
     poisoned = {
-      id = "poisoned", name = "Poisoned", child = "poisoned", kind = "dot",
+      id = "poisoned", name = "Poison", child = "poisoned", kind = "dot",
       resist = "toxin", damage_type = "poison", interval = 100, decay = true,
     },
     burning = {
-      id = "burning", name = "Burning", child = "burning", kind = "dot",
+      id = "burning", name = "Burn", child = "burning", kind = "dot",
       resist = "ignite", damage_type = "fire", interval = 100, decay = true, cap = 50, uses_rmod = true,
     },
     acided = {
       id = "acided", name = "Acid", child = "acided", kind = "dot",
       resist = "acid", damage_type = "acid", interval = 100, decay = false,
     },
-    freeze = { id = "freeze", name = "Frozen/Chilled", child = "freeze", kind = "control" },
-    disrupted = { id = "disrupted", name = "Disrupted", child = "disrupted", kind = "control" },
-    disabled = { id = "disabled", name = "Disabled", child = "disabled", kind = "control" },
+    freeze = { id = "freeze", name = "Freeze", child = "freeze", kind = "control" },
+    disrupted = { id = "disrupted", name = "Disrupt", child = "disrupted", kind = "control" },
+    disabled = { id = "disabled", name = "Disable", child = "disabled", kind = "control" },
   },
 
   mitigate = function(self, damage_type, amount, armor_state)

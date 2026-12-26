@@ -905,15 +905,15 @@ ENEMY = {
 
     local toxin = self:attack_status_level(enemy, weapons, weapon, "toxin")
     if toxin > 0 then
-      add_risk("poisoned", "Poisoned", "toxin", toxin)
+      add_risk("poisoned", "Poison", "toxin", toxin)
     end
     local bleed = self:attack_status_level(enemy, weapons, weapon, "bleed")
     if bleed > 0 then
-      add_risk("bleed", "Bleeding", "bleed", bleed)
+      add_risk("bleed", "Bleed", "bleed", bleed)
     end
     local ignite = self:attack_status_level(enemy, weapons, weapon, "ignite")
     if ignite > 0 then
-      add_risk("burning", "Burning", "ignite", ignite)
+      add_risk("burning", "Burn", "ignite", ignite)
     end
     local cold = self:attack_status_level(enemy, weapons, weapon, "cold")
     if cold > 0 then
@@ -921,7 +921,7 @@ ENEMY = {
       if cold_resist < 100 then
         local duration = 200 * cold * ((100 - cold_resist) / 100)
         if duration > 0 then
-          table.insert(risks, { id = "freeze", name = "Frozen/Chilled", amount = duration })
+          table.insert(risks, { id = "freeze", name = "Freeze", amount = duration })
         end
       end
     end
@@ -933,9 +933,9 @@ ENEMY = {
         local value = emp * 25 - emp_resist
         if value > 0 then
           if value < 75 or player_data.is_semimechanical then
-            table.insert(risks, { id = "disrupted", name = "Disrupted", amount = value })
+            table.insert(risks, { id = "disrupted", name = "Disrupt", amount = value })
           else
-            table.insert(risks, { id = "disabled", name = "Disabled", amount = value * 10 })
+            table.insert(risks, { id = "disabled", name = "Disable", amount = value * 10 })
           end
         end
       end

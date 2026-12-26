@@ -157,16 +157,20 @@ ANALYZER = {
     --- Calculates exact total-damage probabilities across independent shots.
     -- @ref LLP 0002#findings — include both hit and miss outcomes for every shot.
     -- @ref LLP 0002.000#probability-and-performance-contract — preserve mass and merge equivalent damage states.
+    -- @ref LLP 0000.002#approximate-marker-semantics — track approximation per damage path/band.
     calculate_odds = function(self)
-        local distribution = { [0] = 1.0 }
-        local has_stateful = false
-        local has_approximate = false
-        for _, shot in ipairs(self.chances) do
-            if shot.enemy_data and shot.enemy_data.approximate then
-                has_approximate = true
-                break
+        local function add_distribution(distribution, damage, probability, approx)
+            local entry = distribution[damage]
+            if not entry then
+                entry = { probability = 0, approx = false }
+                distribution[damage] = entry
             end
+            entry.probability = entry.probability + probability
+            entry.approx = entry.approx or approx
         end
+
+        local distribution = { [0] = { probability = 1.0, approx = false } }
+        local has_stateful = false
         if ENEMY and ENEMY.shot_outcomes_for_armor then
             for _, shot in ipairs(self.chances) do
                 if shot.enemy_data and shot.enemy_data.raw_tiers then
@@ -183,7 +187,7 @@ ANALYZER = {
                 initial_armor = ENEMY:initial_armor_state()
             end
             local states = {
-                { total = 0, armor = initial_armor, probability = 1.0 },
+                { total = 0, armor = initial_armor, probability = 1.0, approx = false },
             }
             for _, shot in ipairs(self.chances) do
                 local next_states = {}
@@ -194,15 +198,20 @@ ANALYZER = {
                         for _, event in ipairs(events) do
                             local chance = event.chance or 0
                             if chance > 0 then
-                                local total = entry.total + math.max(0, math.floor(event.damage or 0))
+                                local event_damage = math.max(0, math.floor(event.damage or 0))
+                                local total = entry.total + event_damage
                                 local armor = event.armor_state or entry.armor
                                 local key = ENEMY:armor_state_key(armor) .. "|" .. tostring(total)
                                 local target = next_states[key]
                                 if not target then
-                                    target = { total = total, armor = armor, probability = 0 }
+                                    target = { total = total, armor = armor, probability = 0, approx = false }
                                     next_states[key] = target
                                 end
                                 target.probability = target.probability + entry.probability * chance
+                                local event_approx = event.approx == true
+                                    or (shot.enemy_data and shot.enemy_data.approximate and event_damage > 0)
+                                    or false
+                                target.approx = target.approx or entry.approx or event_approx
                             end
                         end
                     else
@@ -221,15 +230,20 @@ ANALYZER = {
                         for _, outcome in ipairs(outcomes) do
                             local chance = outcome.chance or 0
                             if chance > 0 then
-                                local total = entry.total + math.max(0, math.floor(outcome.damage or 0))
+                                local outcome_damage = math.max(0, math.floor(outcome.damage or 0))
+                                local total = entry.total + outcome_damage
                                 local armor = entry.armor
                                 local key = ENEMY:armor_state_key(armor) .. "|" .. tostring(total)
                                 local target = next_states[key]
                                 if not target then
-                                    target = { total = total, armor = armor, probability = 0 }
+                                    target = { total = total, armor = armor, probability = 0, approx = false }
                                     next_states[key] = target
                                 end
                                 target.probability = target.probability + entry.probability * chance
+                                local outcome_approx = outcome.approx == true
+                                    or (shot.enemy_data and shot.enemy_data.approximate and outcome_damage > 0)
+                                    or false
+                                target.approx = target.approx or entry.approx or outcome_approx
                             end
                         end
                     end
@@ -248,34 +262,35 @@ ANALYZER = {
             end
             distribution = {}
             for _, entry in ipairs(states) do
-                distribution[entry.total] = (distribution[entry.total] or 0) + entry.probability
+                add_distribution(distribution, entry.total, entry.probability, entry.approx)
             end
         else
             for _, shot in ipairs(self.chances) do
                 local next_distribution = {}
                 if shot.outcomes then
                     -- @ref LLP 0002.000#native-critical-resolution — convolve native hit/crit/armor outcomes including zero.
-                    for total_damage, probability in pairs(distribution) do
+                    for total_damage, entry in pairs(distribution) do
                         for _, outcome in ipairs(shot.outcomes) do
                             local chance = outcome.chance or 0
                             if chance > 0 then
-                                local outcome_damage = total_damage + math.max(0, math.floor(outcome.damage or 0))
-                                next_distribution[outcome_damage] = (next_distribution[outcome_damage] or 0) +
-                                    probability * chance
+                                local outcome_damage = math.max(0, math.floor(outcome.damage or 0))
+                                local outcome_approx = outcome.approx == true
+                                    or (shot.enemy_data and shot.enemy_data.approximate and outcome_damage > 0)
+                                    or false
+                                add_distribution(next_distribution, total_damage + outcome_damage,
+                                    entry.probability * chance, entry.approx or outcome_approx)
                             end
                         end
                     end
                 else
                     local chance_to_hit = math.max(0, math.min(100, shot.chance_to_hit or 0)) / 100
                     local shot_damage = math.max(0, math.floor(shot.damage or 0))
-                    for total_damage, probability in pairs(distribution) do
-                        local miss_damage = total_damage
-                        next_distribution[miss_damage] = (next_distribution[miss_damage] or 0) +
-                            probability * (1 - chance_to_hit)
-
-                        local hit_damage = total_damage + shot_damage
-                        next_distribution[hit_damage] = (next_distribution[hit_damage] or 0) +
-                            probability * chance_to_hit
+                    local hit_approx = shot.enemy_data and shot.enemy_data.approximate and shot_damage > 0 or false
+                    for total_damage, entry in pairs(distribution) do
+                        add_distribution(next_distribution, total_damage,
+                            entry.probability * (1 - chance_to_hit), entry.approx)
+                        add_distribution(next_distribution, total_damage + shot_damage,
+                            entry.probability * chance_to_hit, entry.approx or hit_approx)
                     end
                 end
                 distribution = next_distribution
@@ -283,10 +298,14 @@ ANALYZER = {
         end
 
         self.damage_odds = {}
-        for damage, probability in pairs(distribution) do
-            if damage > 0 and probability > 0 then
-                -- @ref LLP 0002.000#scripted-attack-approximations — mark bands affected by approximate attacks.
-                table.insert(self.damage_odds, { odd = probability * 100, damage = damage, approx = has_approximate })
+        for damage, entry in pairs(distribution) do
+            if damage > 0 and entry.probability > 0 then
+                -- @ref LLP 0000.002#approximate-marker-semantics — only bands containing positive approximate damage are marked.
+                table.insert(self.damage_odds, {
+                    odd = entry.probability * 100,
+                    damage = damage,
+                    approx = entry.approx == true,
+                })
             end
         end
 

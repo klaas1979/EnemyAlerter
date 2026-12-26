@@ -70,6 +70,22 @@ ANALYZER:calculate_odds()
 approx(probability_for(10), 0.5, "one of two equal weighted outcomes")
 approx(probability_for(20), 0.25, "both equal weighted outcomes")
 
+-- Approximate marker is tracked per damage band: an approximate shot that misses
+-- does not taint bands produced by exact damage.
+ANALYZER.chances = {
+    { chance_to_hit = 50, damage = 5, enemy_data = { approximate = true } },
+    { chance_to_hit = 100, damage = 7, enemy_data = { approximate = false } },
+}
+ANALYZER:calculate_odds()
+local approx_by_damage = {}
+for _, odd in ipairs(ANALYZER.damage_odds) do
+    approx_by_damage[odd.damage] = odd.approx
+end
+assert(approx_by_damage[7] == false, "exact-only band stays unmarked when approximate shot misses")
+assert(approx_by_damage[12] == true, "band containing approximate damage is marked")
+approx(probability_for(7), 0.5, "exact-only band probability")
+approx(probability_for(12), 0.5, "approximate-damage band probability")
+
 ANALYZER.prev_xp = 0
 ANALYZER.current_xp = 99
 ANALYZER.prev_progression_multiplier = 0.5

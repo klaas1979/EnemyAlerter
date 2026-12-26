@@ -53,6 +53,7 @@ The enemy information is intended to become accurate. The internal Lua/model tes
 - [Threat calculation source review](0002-threat-calculation-source-review.research.md) — comparison of the current mod model with locally installed JH Lua data.
 - [Main feature contracts](0000.000-main-feature-contracts.spec.md) — behavior that must not regress while implementing those investigations.
 - [Threat model specification](0002.000-threat-model.spec.md) — detailed inputs, assumptions, scope, and test expectations for calculation work.
+- [Threat display specification](0000.002-threat-display.spec.md) — implemented damage-probability/status alert modes, aggregation, compact/detailed rendering, and display decisions.
 
 ## Code reference map
 
@@ -62,6 +63,7 @@ Current code annotations link the main implementation paths to their feature con
 - `EnemyAlerter/stop_alert.lua` and `config.lua` → LLP 0000.000 [action warnings](0000.000-main-feature-contracts.spec.md#action-warnings).
 - `EnemyAlerter/levelmap.lua` and `runlog.lua` → LLP 0000.000 [JoviSec PDA integration](0000.000-main-feature-contracts.spec.md#jovisec-pda-integration).
 - `EnemyAlerter/enemy.lua`, `analyzer.lua`, and the analyzer/attack-fixture tests → LLP 0002.000 [threat model](0002.000-threat-model.spec.md).
+- `EnemyAlerter/info_alert.lua` damage/status rendering and display tests → LLP 0000.002 [current display contract](0000.002-threat-display.spec.md#current-display-contract); LLP 0000.000 retains the cross-feature alert lifecycle contract.
 
 ## Open questions
 
@@ -70,4 +72,4 @@ Current code annotations link the main implementation paths to their feature con
 
 ## Adoption status
 
-The root explainer, main feature contracts, and Workshop release workflow are Active and linked from `foundation/`. Threat calculation research and the detailed threat-model specification remain Drafts in `current/` while model assumptions and approximations continue to evolve. `current/` excludes resolved issues; LLP 0001 remains in the permanent corpus and is linked above so it can be reopened if the freeze recurs.
+The root explainer, main feature contracts, and Workshop release workflow are Active and linked from `foundation/`. Threat calculation research, the detailed threat-model specification, and the threat display specification remain Drafts in `current/` while assumptions and display designs continue to evolve. `current/` excludes resolved issues; LLP 0001 remains in the permanent corpus and is linked above so it can be reopened if the freeze recurs.
