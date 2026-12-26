@@ -6,30 +6,42 @@
 	"previewfile"		"JH-stop-rushing-1-enemy.jpg"
 	"visibility"		"0"
 	"title"		"Enemy Alerter"
-	"description"		"Helper that warns about rushing into enemies and shows an info alerts about number of visible enemies and their chances to hit and kill you.
-	
-	Full integration of the Jovisec PDA (QoL mod) with the Level map and action log display to only use a single trait slot
-	(see https://steamcommunity.com/sharedfiles/filedetails/?id=3005876663).
+	"description"		"Helper that warns about rushing into enemies and shows an info alert about visible enemies and their estimated damage and death risk.
 
-	Chances are sorted by damage categories to give a quick indication about the danger.
-	Die=you die if hit, 3/4 or more of remaining health, 1/2 or more of remaining health, 1/4 or more of remaining health, 1/10 or more of remaining health, Atk=Atk chance and damage.
+Full integration of the Jovisec PDA (QoL mod) with the Level map and action log display to only use a single trait slot
+(see https://steamcommunity.com/sharedfiles/filedetails/?id=3005876663).
 
-	The plugin is very useful for people moving too fast and being shot at. It helps a lot on the steam deck where enemies are sometimes hard to make out.
+The plugin is very useful for players moving too fast and being shot at. It helps a lot on the Steam Deck where enemies are sometimes hard to make out.
 
-	The threat estimate uses the game's effective attributes and a statically derived native resolution model: weapon range/accuracy/evasion/cover factors, critical tiers and crit defence, typed damage protection (armor, resistance, damage modifiers, gate/min damage), and sequential armor depletion across shots. Shotgun/spread and scripted attacks use clearly marked approximations (`~`); scripted mortar volleys use stored telegraph targets with decoded explosion radius/falloff where available, and unknown scripted attacks are reported as unsupported.
+Enemy threat display:
+- Configurable display mode: Off, Auto (detailed first, then compact), Compact or Detailed.
+- Detailed lines show the consequence first, then the probability, then the damage range based on your current health, for example:
+  DIE 12% (100+ HP)
+  3/4 28% (75-99 HP)
+  1/2 15% (50-74 HP)
+  1/4 9% (25-49 HP)
+  /10 5% (10-24 HP)
+  <1/10 18% (1-9 HP)
+- DIE is the total chance that the modeled damage until your next action reaches or exceeds your current health. 3/4, 1/2, 1/4, /10 and <1/10 are current-health damage ranges; each percentage is the summed chance of all outcomes in that range.
+- Compact mode uses two short lines and puts DIE in the title. It only appears while relevant risk exists: any positive death chance, or at least a 1% chance of losing at least 10% of your current health.
+- A leading ~ before a probability means that positive damage from an approximate attack contributes to that category (for example scripted attacks or self-destruct behavior with simplified timing or targeting). Exact-only categories remain unmarked. ~ is not a general marker for estimates.
+- Active status effects appear separately, for example Status: ~75 Bleed, Poison, Burn, Acid, Freeze, Disrupt, Disable; newly possible status risks appear on a separate New: line. Status warnings have their own toggle.
+- Unsupported attacks are counted in Unsupported attack(s): N and are excluded from the exact estimate.
+- Friendly/pet entities and disabled/stunned enemies are excluded from threat odds.
 
-	A default-on status line estimates active damage-over-time/control statuses for the next action window and lists newly possible attack-applied status risks separately. It has its own configuration switch and can appear even with no visible enemies or when enemy info is disabled.
+Threat model:
+- Uses the game's effective attributes and a statically derived resolution model: weapon range/accuracy/evasion/cover factors, critical tiers and crit defence, typed damage protection (armor, resistance, damage modifiers, gate/min damage), and sequential armor depletion across shots.
+- Conservative assumptions where geometry or detail is uncertain: shotguns assume the player is in the cone, beams/rails use their damage without overkill, and explosive attacks assume a direct hit at the blast centre. Scripted explosion evasion halving and splash modifiers are included; watcher/fanatic self-destruct damage and deployed adjacent boss stomp are included as approximations; secondary smoke/flame/curse/aura effects are excluded.
+- Enemy action order is not hidden knowledge: the estimate uses a defined deterministic shot order and remains an advisory conservative estimate, not a promise of exact game resolution.
 
-	Friendly/pet entities and disabled/stunned enemies are excluded from threat odds.
+Other features:
+- Confirmation dialog to move onto a flaming tile.
+- Confirmation dialog to move into a toxic cloud.
+- Integration with Jovisec PDA mod, sharing one trait slot.
 
-	Other features:
-	- Confirmation dialog to move onto a flaming tile.
-	- Confirmation dialog to move into a toxic cloud.
-	- Integration with Jovisec PDA mod
+All features can be disabled; status warnings, rushing alerts, and flame/toxic confirmations have independent switches.
 
-	All features can be disabled, useful to disable toxic cloud or flaming tile confirmation dialog if immunity is present.
-
-	Verification is based on static game-data/local-binary analysis and Lua-model tests only; runtime behavior has not been smoke-tested in-game. Approximate/unsupported paths are labelled in the UI and documentation. No guarantee for correctness."
+This is an advisory estimate. Game-runtime behavior has not been smoke-tested in-game; approximate/unsupported paths are labelled in the UI. No guarantee for correctness."
 	"changenote"		"Version 0.18
 - Fixed the PDA map appearing before it was downloaded: the download state now resets at the start of each episode, persists across save/load in the player's Enemy Alerter config entity, and defaults safely when no terminal state is available. Downloading the map also removes the download option from all terminals on the level.
 - Enemy damage odds now account for effective game attributes, damage types, criticals, armor, resistances, rounding, and sequential armor depletion across shots.

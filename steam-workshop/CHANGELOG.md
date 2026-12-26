@@ -2,8 +2,12 @@
 
 ## Unreleased
 
-- Threat estimates now use conservative assumptions for uncertain geometry: shotguns assume the player is targeted in the cone, beams/rails use their damage without overkill, and explosive attacks assume a direct hit at the blast centre. Scripted explosion evasion halving and splash modifiers are included, watcher/fanatic self-destruct damage is included as an approximation, deployed adjacent boss stomp is included as an extra approximate attack, missing weapon range data falls back sensibly (archreaver fireball 2/9), and secondary effects are excluded from the estimate.
-- The enemy threat display now supports Off/Auto/Compact/Detailed modes, shows true cumulative damage-category and death probabilities, adds current-health HP ranges in detailed mode, uses a two-line compact view with relevance filtering, marks approximate contributions per band, uses compact status names, and labels the below-10% remainder `<1/10`.
+- Added selectable threat display modes: Off, Auto, Compact and Detailed.
+- Reworked the threat display: DIE now shows the total death probability, damage categories sum all matching outcomes, and Detailed adds current-health ranges such as `3/4 28% (75-99 HP)`.
+- Compact mode uses two short lines with DIE in the title and only appears while relevant risk exists: any positive death chance, or at least a 1% chance of losing at least 10% of current health.
+- Approximate marking now follows each damage band: `~` before a probability only appears when positive damage from an approximate attack contributes, rather than marking exact categories too. The below-10% remainder is now labelled `<1/10`.
+- Status names are shorter (`Bleed`, `Poison`, `Burn`, `Acid`, `Freeze`, `Disrupt`, `Disable`); status warnings remain independently toggleable.
+- Threat estimates now make conservative assumptions for uncertain geometry: shotguns assume the player is in the cone, beams/rails use direct damage without overkill, and explosive attacks assume a direct hit. Scripted explosion evasion halving and splash modifiers are included, watcher/fanatic self-destruct damage and deployed adjacent boss stomp are included as approximations, missing weapon range data falls back sensibly, and secondary smoke/flame/curse/aura effects are excluded from the estimate.
 
 <!-- Add user-facing changes here before the next release. -->
 
