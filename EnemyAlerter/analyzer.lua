@@ -99,6 +99,7 @@ ANALYZER = {
     end,
 
     --- Sorts the enemies based on their chance to hit.
+    -- @ref LLP 0002.000#armor-depletion-across-shots — defined enemy order: descending displayed chance to hit, then per-enemy shot order.
     sort_enemies = function(self)
         table.sort(self.enemies, function(a, b)
             return (a.chance_to_hit or 0) > (b.chance_to_hit or 0)
@@ -108,7 +109,7 @@ ANALYZER = {
     --- Creates a list of chances based on enemy data.
     -- @ref LLP 0002.000#native-critical-resolution — preserve per-shot mitigated damage outcomes.
     create_chances = function(self)
-        for _, enemy_data in pairs(self.enemies) do
+        local function add_chances(enemy_data)
             if enemy_data.shots and (enemy_data.outcomes or enemy_data.damage) then
                 for _ = 1, enemy_data.shots do
                     table.insert(self.chances, {
@@ -118,6 +119,13 @@ ANALYZER = {
                         enemy_data = enemy_data,
                     })
                 end
+            end
+        end
+        for _, enemy_data in ipairs(self.enemies) do
+            add_chances(enemy_data)
+            -- @ref LLP 0002.000#armor-depletion-across-shots — extra same-turn attacks follow the selected attack in defined order.
+            for _, extra in ipairs(enemy_data.extra_attacks or {}) do
+                add_chances(extra)
             end
         end
         LOGGER:debug("Chances count=" .. #self.chances)

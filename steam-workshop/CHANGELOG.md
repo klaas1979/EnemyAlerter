@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Threat estimates now use conservative assumptions for uncertain geometry: shotguns assume the player is targeted in the cone, beams/rails use their damage without overkill, and explosive attacks assume a direct hit at the blast centre. Scripted explosion evasion halving and splash modifiers are included, watcher/fanatic self-destruct damage is included as an approximation, deployed adjacent boss stomp is included as an extra approximate attack, missing weapon range data falls back sensibly (archreaver fireball 2/9), and secondary effects are excluded from the estimate.
+
 <!-- Add user-facing changes here before the next release. -->
 
 ## 0.18

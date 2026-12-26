@@ -19,7 +19,7 @@ local function effective_attribute(entity, name, group, fallback)
 end
 
 local function effective_multiplier(entity, name, group, fallback)
-  if world and world.get_attribute_mul and entity then
+  if not (entity and entity.synthetic) and world and world.get_attribute_mul and entity then
     local value
     if group ~= nil then
       value = world:get_attribute_mul(entity, name, group)
@@ -35,6 +35,25 @@ local function effective_multiplier(entity, name, group, fallback)
     return raw
   end
   return fallback or 1.0
+end
+
+local function synthetic_weapon(attributes, weapon_data)
+  local weapon = {
+    synthetic = true,
+    attributes = attributes or {},
+    weapon = weapon_data or {},
+  }
+  weapon.attribute = function(self, name, group)
+    local value = self.attributes[name]
+    if type(value) == "table" then
+      if group ~= nil then
+        return value[group] or value[1] or 0
+      end
+      return value[1] or 0
+    end
+    return value or 0
+  end
+  return weapon
 end
 
 local function hash_name(name)
@@ -128,6 +147,7 @@ ENEMY = {
       pattern = "normal",
       scripted_wait = false,
       unsupported = false,
+      extra_attacks = {},
 
       ---@diagnostic disable-next-line: redefined-local
       set_weapon = function(self, weapon)
@@ -212,6 +232,16 @@ ENEMY = {
     return weapons
   end,
 
+  blueprint_id = function(self, enemy)
+    if world and world.get_id and enemy then
+      local ok, id = pcall(world.get_id, world, enemy)
+      if ok and id ~= nil then
+        return id
+      end
+    end
+    return nil
+  end,
+
   -- @ref LLP 0002.000#scripted-attack-approximations — exclude friendly/pet and disabled/stunned enemies.
   is_eligible = function(self, enemy)
     if not (enemy and enemy.data and enemy.data.ai) then
@@ -282,29 +312,99 @@ ENEMY = {
     return nil
   end,
 
-  -- @ref LLP 0002.000#scripted-attack-approximations — decoded explosion circle/falloff for scripted mortars.
+  -- @ref LLP 0002.000#scripted-attack-approximations — decoded positive/negative explosion circle/falloff.
   explosion_splash_factor = function(self, target, radius)
-    if not (target and self.player_position and radius and radius > 0) then
+    if not (target and self.player_position and radius and radius ~= 0) then
       return 0.0
     end
+    local magnitude = math.abs(radius)
     local dx = (target.x or 0) - (self.player_position.x or 0)
     local dy = (target.y or 0) - (self.player_position.y or 0)
     local distance_squared = dx * dx + dy * dy
-    local cover_radius = radius + 0.5
+    local cover_radius = magnitude + 0.5
     if distance_squared >= cover_radius * cover_radius then
       return 0.0
     end
-    if radius == 1 then
+    -- The decoded negative-radius branch keeps the abs(radius) falloff ring
+    -- but excludes the centre cell; positive radius includes it.
+    if radius < 0 and distance_squared == 0 then
+      return 0.0
+    end
+    if magnitude == 1 then
       return 1.0
     end
     local distance = math.floor(math.sqrt(distance_squared))
-    local factor = (2 * radius - distance) / (2 * radius)
+    local factor = (2 * magnitude - distance) / (2 * magnitude)
     return math.max(0.0, math.min(1.0, factor))
+  end,
+
+  -- @ref LLP 0002.000#scripted-attack-approximations — native level::fire splash_mod scaling.
+  explosion_target_factor = function(self, target, radius, splash_mod)
+    local factor = self:explosion_splash_factor(target, radius)
+    if factor <= 0 then
+      return 0.0
+    end
+    if splash_mod ~= nil and splash_mod ~= 1.0 then
+      factor = factor * splash_mod
+    end
+    return math.max(0.0, factor)
+  end,
+
+  -- @ref LLP 0002.000#scripted-attack-approximations — native level::fire evasion roll halves splash factor.
+  explosion_evasion_chance = function(self, evasion)
+    local chance = (evasion or 0) * 0.01
+    return math.max(0.0, math.min(1.0, chance))
   end,
 
   -- @ref LLP 0002.000#scripted-attack-approximations — known scripted attack callbacks and conservative states.
   resolve_scripted_attack = function(self, enemy, weapons, distance)
     local ai = enemy and enemy.data and enemy.data.ai or {}
+    -- @ref LLP 0002.000#scripted-attack-approximations — action-triggered self-destruct callbacks are not normal AI weapon selection.
+    -- @ref LLP 0002.000#attack-pattern-inventory — watcher/fanatic self-destruct families are explicitly unsupported.
+    local blueprint = self:blueprint_id(enemy)
+    local watcher_patterns = {
+      watcher = true,
+      cryowatcher = true,
+      pyrowatcher = true,
+      exalted_watcher = true,
+    }
+    -- @ref LLP 0002.000#scripted-attack-approximations — self-destruct damage is included conservatively as a direct hit.
+    if (enemy and enemy.data and enemy.data.is_watcher) or watcher_patterns[blueprint] then
+      local attributes = { damage = 40, shots = 1, explosion = 2 }
+      if blueprint == "cryowatcher" then
+        attributes.slevel = { cold = 3 }
+      end
+      return {
+        handled = true,
+        pattern = "watcher_self_destruct",
+        approximate = true,
+        unsupported = false,
+        weapon = synthetic_weapon(attributes, {
+          group = hash_name("env"),
+          damage_type = hash_name("slash"),
+        }),
+        explosion_targets = self.player_position,
+      }
+    end
+    if blueprint == "fanatic1" then
+      local difficulty = type(DIFFICULTY) == "number" and DIFFICULTY or 3
+      difficulty = math.max(0, math.min(3, difficulty))
+      return {
+        handled = true,
+        pattern = "fanatic_self_destruct",
+        approximate = true,
+        unsupported = false,
+        weapon = synthetic_weapon({
+          damage = 15 + 10 * difficulty,
+          shots = 1,
+          explosion = 2,
+        }, {
+          group = hash_name("env"),
+          damage_type = hash_name("slash"),
+        }),
+        explosion_targets = self.player_position,
+      }
+    end
     local scripted = ai.do_attack
     if not scripted then
       return nil
@@ -844,7 +944,7 @@ ENEMY = {
   end,
 
   -- @ref LLP 0002#findings — native melee/ranged selection replaces the former approximation.
-  analyze = function(self, enemy)
+  analyze = function(self, enemy, scripted_override)
     local enemy_data = self:create_data()
     enemy_data.id = tostring(enemy)
     enemy_data.distance = self.level:distance(self.player, enemy)
@@ -854,7 +954,7 @@ ENEMY = {
     enemy_data.straight_distance = math.sqrt(dx * dx + dy * dy)
 
     local weapons = self:collect_weapons(enemy)
-    local scripted = self:resolve_scripted_attack(enemy, weapons, enemy_data.distance)
+    local scripted = scripted_override or self:resolve_scripted_attack(enemy, weapons, enemy_data.distance)
     local weapon
     if scripted and scripted.handled then
       weapon = scripted.weapon or self:select_weapon(enemy, weapons, enemy_data.distance) or enemy:get_weapon()
@@ -928,8 +1028,16 @@ ENEMY = {
 
     -- Native range_info and shot composition (melee keeps shots=1 and zero ranges).
     local raw_min = wa.min_distance or 0
-    local raw_opt = wa.opt_distance or 1
-    local raw_max = wa.max_distance or 1
+    local raw_opt = wa.opt_distance
+    if not raw_opt then
+      raw_opt = raw_min > 0 and raw_min or 1
+    end
+    local raw_max = wa.max_distance
+    if not raw_max then
+      -- Conservative fallback for blueprints without an explicit max range
+      -- (e.g. archreaver_fireball matches other demon ranged attacks at 2/9).
+      raw_max = enemy_data.is_melee and 1 or math.max(raw_opt, 9)
+    end
     local eff_min = self:effective_selected_add(enemy, weapons, weapon, "min_distance", group, raw_min)
     local eff_opt = self:effective_selected_add(enemy, weapons, weapon, "opt_distance", group, raw_opt)
     local eff_max = self:effective_selected_add(enemy, weapons, weapon, "max_distance", group, raw_max)
@@ -971,12 +1079,11 @@ ENEMY = {
     enemy_data.cover_fraction = math.max(0, math.min(1, enemy_data.cover or 0))
     enemy_data.cover_effective = self:effective_cover(enemy_data)
     enemy_data.cover_mult = self:effective_selected_mul(enemy, weapons, weapon, "cover_mult", nil, 1.0)
-    -- @ref LLP 0002.000#native-hit-chance — beam/rail cover penetration approximation.
+    -- @ref LLP 0002.000#native-hit-chance — beam/rail use conservative cover-penetration simplification.
     local penetrating = enemy_data.weapon_type == hash_name("beam") or enemy_data.weapon_type == hash_name("rail")
     if penetrating and enemy_data.cover_effective > 0 then
       enemy_data.cover_penetration = true
       enemy_data.cover_effective = 0
-      enemy_data.approximate = true
     end
 
     local raw_armor_total = effective_attribute(self.player, "armor", damage_type, 0) or 0
@@ -999,32 +1106,49 @@ ENEMY = {
     local explosion_radius = self:effective_selected_add(enemy, weapons, weapon, "explosion", group, wa.explosion or 0)
     enemy_data.explosion_radius = explosion_radius or 0
     local applied_explosion = false
-    if scripted and scripted.explosion_targets and explosion_radius and explosion_radius > 0 then
+    local damage_variants = nil
+    if scripted and scripted.explosion_targets and explosion_radius and explosion_radius ~= 0 then
       enemy_data.approximate = true
       applied_explosion = true
-      local best_factor = 0.0
-      local targets = scripted.explosion_targets
-      if type(targets) == "table" and targets.x == nil then
-        for _, target in ipairs(targets) do
-          local factor = self:explosion_splash_factor(target, explosion_radius)
-          if factor > best_factor then best_factor = factor end
-        end
-      else
-        best_factor = self:explosion_splash_factor(targets, explosion_radius)
+      local splash_mod = effective_multiplier(self.player, "splash_mod", nil, 1.0) or 1.0
+      enemy_data.splash_mod = splash_mod
+      -- Conservative simplification: explosive attacks assume the player is
+      -- directly hit at the blast centre instead of enumerating target cells.
+      -- The deployed boss_stomp keeps its self-position negative-radius ring.
+      local explosion_target = self.player_position
+      if scripted.explosion_uses_target and scripted.explosion_targets then
+        explosion_target = scripted.explosion_targets
       end
+      local best_factor = self:explosion_target_factor(explosion_target, explosion_radius, splash_mod)
       enemy_data.splash_factor = best_factor
       if best_factor <= 0 then
         enemy_data.damage = 0
         enemy_data.chance_to_hit = 0
+        damage_variants = { { damage = 0, chance = 1.0 } }
       else
-        enemy_data.damage = truncate((enemy_data.damage or 0) * best_factor)
+        local base_damage = enemy_data.damage or 0
+        local full_damage = truncate(base_damage * best_factor)
+        local evasion_chance = self:explosion_evasion_chance(player_evasion)
+        local evaded_factor = best_factor * 0.5
+        enemy_data.splash_factor_evaded = evaded_factor
+        enemy_data.explosion_evasion_chance = evasion_chance
+        enemy_data.damage = full_damage
         enemy_data.chance_to_hit = 100
+        damage_variants = {}
+        if 1 - evasion_chance > 0 then
+          table.insert(damage_variants, { damage = full_damage, chance = 1 - evasion_chance })
+        end
+        if evasion_chance > 0 then
+          table.insert(damage_variants, {
+            damage = truncate(base_damage * evaded_factor),
+            chance = evasion_chance,
+          })
+        end
       end
     elseif enemy_data.is_shotgun then
-      -- Native spread>0 targeting uses shotgun_calculation entries: target hit
-      -- chance and base damage are both scaled by entry factor and range falloff.
-      -- Cone/obstacle geometry is approximated by cover and range only.
-      enemy_data.approximate = true
+      -- Native spread>0 targeting scales hit chance and base damage by the target
+      -- entry factor and range falloff. Conservative assumption: the player is in
+      -- the cone and no obstacle attenuation is applied.
       local range_factor = self:native_range_factor(enemy_data)
       local entry_factor = math.max(0, math.min(1,
         1 - 0.5 * (enemy_data.cover_effective or 0) * (enemy_data.cover_mult or 1.0)))
@@ -1043,15 +1167,44 @@ ENEMY = {
       enemy_data.crit_chance_after_defence or 0,
       enemy_data.crit_damage or 0)
     enemy_data.raw_tiers = {}
-    for _, tier in ipairs(crit_tiers) do
-      table.insert(enemy_data.raw_tiers, {
-        level = tier.level,
-        chance = tier.chance,
-        raw_damage = self:crit_damage_for_level(enemy_data.damage or 0, tier.level, enemy_data.crit_damage or 0),
-      })
+    local raw_variants = damage_variants or { { damage = enemy_data.damage or 0, chance = 1.0 } }
+    for _, variant in ipairs(raw_variants) do
+      for _, tier in ipairs(crit_tiers) do
+        local chance = (variant.chance or 0) * (tier.chance or 0)
+        if chance > 0 then
+          table.insert(enemy_data.raw_tiers, {
+            level = tier.level,
+            chance = chance,
+            raw_damage = self:crit_damage_for_level(
+              variant.damage or 0, tier.level, enemy_data.crit_damage or 0),
+          })
+        end
+      end
     end
     enemy_data.new_status_risks = self:compute_new_status_risks(enemy, weapons, weapon, enemy_data)
     self:build_outcomes(enemy_data)
+    -- @ref LLP 0002.000#scripted-attack-approximations — deployed boss_stomp is an extra adjacent self-position blast.
+    if not scripted_override and enemy and enemy.data and enemy.data.ai
+        and enemy.data.ai.state == "boss_s2_attack" and enemy_data.distance <= 1 then
+      local stomp_weapon = synthetic_weapon({
+        damage = 100,
+        shots = 1,
+        explosion = -1,
+      }, {
+        group = hash_name("env"),
+        damage_type = hash_name("slash"),
+      })
+      local stomp = self:analyze(enemy, {
+        handled = true,
+        pattern = "boss_stomp",
+        approximate = true,
+        unsupported = false,
+        weapon = stomp_weapon,
+        explosion_targets = enemy_position,
+        explosion_uses_target = true,
+      })
+      table.insert(enemy_data.extra_attacks, stomp)
+    end
     return enemy_data
   end,
 

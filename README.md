@@ -29,6 +29,7 @@ The pure Lua regression checks can be run with a Lua 5.1-compatible interpreter:
 ```sh
 lua tests/test_analyzer.lua
 lua tests/test_enemy.lua
+lua tests/test_attack_inventory.lua
 lua tests/test_status.lua
 lua tests/test_performance.lua
 lua tests/test_info_alert.lua
@@ -39,6 +40,6 @@ python3 tests/test_release_workshop.py
 
 The UI-layer model and the other Lua regression fixtures are repository-internal tests, not in-game tests. The project will not maintain a separate external or game-runtime test suite; see LLP 0001 and LLP 0002 for the limits of those tests.
 
-Threat/status calculations and performance checks are Lua-model/static-analysis tests only. They do not establish Jupiter Hell runtime compatibility; unsupported scripted attacks and approximate geometry are marked accordingly in the UI/LLP documents.
+Threat/status calculations, the attack inventory fixture (`tests/attack_inventory.lua`), and performance checks are Lua-model/static-analysis tests only. They do not establish Jupiter Hell runtime compatibility; unsupported scripted attacks and approximate geometry are marked accordingly in the UI/LLP documents.
 
 Do not describe runtime behavior as tested or verified unless it was actually observed in Jupiter Hell. The planned project test suite is internal-only.

@@ -132,7 +132,7 @@ local function make_enemy(x, weapons, attributes, ai)
         return self.children[id]
     end
     entity.get_weapon = function(self, index)
-        return self.weapons[index + 1]
+        return self.weapons[(index or 0) + 1]
     end
     entity.attribute = function(self, name, group)
         self.last_groups[name] = group
@@ -193,6 +193,16 @@ approx(close_data.chance_to_hit, 100, "native melee hit chance clamps 100 + accu
 local ranged_only = make_enemy(1, { fireball }, { accuracy = 0 }, { group = "demon", melee = 0 })
 local min_range_data = ENEMY:analyze(ranged_only)
 approx(min_range_data.chance_to_hit, 50, "distance below min_distance should apply native d/min falloff")
+
+local missing_range_weapon = make_weapon("ranged", nil, {
+    damage = 16,
+    min_distance = 2,
+}, "ranged", "impact")
+local missing_range_enemy = make_enemy(5, { missing_range_weapon }, { accuracy = 0 }, { group = "demon", melee = 0 })
+local missing_range_data = ENEMY:analyze(missing_range_enemy)
+assert(missing_range_data.opt_distance == 2 and missing_range_data.max_distance == 9,
+    "archreaver-like missing opt/max range falls back conservatively to 2/9, not 1/1")
+approx(missing_range_data.chance_to_hit, 63, "fallback range 2/9 uses normal ranged falloff at distance 5")
 
 local burst = make_weapon("ranged", nil, {
     damage = 4,
@@ -537,7 +547,7 @@ local shotgun_weapon = make_weapon("shotgun", nil, {
 local shotgun_enemy = make_enemy(1, { shotgun_weapon }, {}, { group = "demon", melee = 0 })
 local shotgun_data = ENEMY:analyze(shotgun_enemy)
 assert(shotgun_data.is_shotgun, "effective spread > 0 selects the shotgun path")
-assert(shotgun_data.approximate, "shotgun geometry remains marked approximate")
+assert(not shotgun_data.approximate, "shotgun uses the conservative direct-target cone assumption")
 assert(shotgun_data.chance_to_hit == 100, "uncovered shotgun at optimal range has 100% targeting chance")
 assert(shotgun_data.damage == 40, "uncovered shotgun at optimal range keeps base damage")
 assert(#shotgun_data.outcomes == 1 and shotgun_data.outcomes[1].damage == 40,
@@ -560,6 +570,21 @@ approx(shotgun_cover.outcomes[2].chance, 0.75, "shotgun hit probability")
 assert(shotgun_cover.outcomes[2].damage == 30, "shotgun hit damage is scaled and mitigated")
 current_cover = 0
 reset_player()
+
+-- Normal explosive projectiles assume the player is directly hit; no area/splash cell enumeration is needed.
+reset_player()
+ENEMY:initialize()
+local normal_explosive_weapon = make_weapon("ranged", nil, {
+    damage = 30,
+    explosion = 2,
+    opt_distance = 4,
+    max_distance = 8,
+}, "explosives", "slash")
+local normal_explosive_enemy = make_enemy(3, { normal_explosive_weapon }, {}, { group = "demon", melee = 0 })
+local normal_explosive_data = ENEMY:analyze(normal_explosive_enemy)
+assert(not normal_explosive_data.approximate and not normal_explosive_data.explosion_area_unmodeled,
+    "normal explosive projectile assumes a direct hit instead of being marked approximate")
+assert(normal_explosive_data.damage == 30, "normal explosive direct hit keeps composed weapon damage")
 
 -- Newly attack-applied status risks from effective weapon slevel and target resistance.
 reset_player()
@@ -654,6 +679,27 @@ assert(unknown.unsupported, "unknown scripted callback is marked unsupported")
 assert(unknown.pattern == "unsupported:do_unknown_scripted_attack", "unsupported pattern is identified")
 assert(unknown.chance_to_hit == 0 and unknown.damage == 0, "unsupported attack is excluded from exact damage")
 
+-- Action-triggered self-destruct patterns are modeled conservatively as direct-hit explosions.
+reset_player()
+ENEMY:initialize()
+local watcher_enemy = make_enemy(1, {}, {}, { group = "demon", state = "watcher_idle" })
+watcher_enemy.data.is_watcher = true
+local watcher_result = ENEMY:analyze(watcher_enemy)
+assert(not watcher_result.unsupported and watcher_result.pattern == "watcher_self_destruct"
+    and watcher_result.approximate, "watcher self-destruct is included as an approximate attack")
+assert(watcher_result.chance_to_hit == 100 and watcher_result.damage == 40,
+    "watcher self-destruct direct-hit explosion contributes its 40 damage")
+world.get_id = function(_, entity) return entity.blueprint_id end
+local fanatic_enemy = make_enemy(1, {}, {}, { group = "zombie", melee = 1 })
+fanatic_enemy.blueprint_id = "fanatic1"
+DIFFICULTY = 1
+local fanatic_result = ENEMY:analyze(fanatic_enemy)
+DIFFICULTY = nil
+world.get_id = nil
+assert(not fanatic_result.unsupported and fanatic_result.pattern == "fanatic_self_destruct"
+    and fanatic_result.approximate, "fanatic self-destruct is included as an approximate attack")
+assert(fanatic_result.damage == 25, "fanatic self-destruct damage includes difficulty scaling (15 + 10*1)")
+
 -- All installed scripted do_attack callbacks are mapped to known approximate patterns.
 local scripted_callbacks = {
     "boss_s2_attack", "cboss_do_attack", "do_charged_attack", "do_cryomancer_mortar_attack",
@@ -707,7 +753,8 @@ local beam_cover_weapon = make_weapon("beam", "beam", { damage = 5, opt_distance
 local beam_cover_enemy = make_enemy(2, { beam_cover_weapon }, { accuracy = 50 }, { group = "demon", melee = 0 })
 local beam_cover = ENEMY:analyze(beam_cover_enemy)
 approx(beam_cover.chance_to_hit, 100, "beam cover penetration ignores normal cover fraction")
-assert(beam_cover.cover_penetration and beam_cover.approximate, "cover penetration approximation is marked")
+assert(beam_cover.cover_penetration and not beam_cover.approximate,
+    "beam conservatively uses direct beam damage with cover penetration")
 
 -- Decoded explosion-area geometry: circle radius r + 0.5 and linear falloff for r > 1.
 reset_player()
@@ -718,8 +765,42 @@ approx(ENEMY:explosion_splash_factor({ x = 2, y = 0 }, 1), 0.0, "radius 1 exclud
 approx(ENEMY:explosion_splash_factor({ x = 2, y = 0 }, 2), 0.5, "radius 2 linear falloff (4-2)/4")
 approx(ENEMY:explosion_splash_factor({ x = 0, y = 0 }, 2), 1.0, "explosion center keeps full factor for larger radius")
 approx(ENEMY:explosion_splash_factor({ x = 3, y = 0 }, 2), 0.0, "radius 2 excludes cells outside 2.5 radius")
+-- Decoded negative-radius branch: abs(radius) ring but centre cell excluded.
+approx(ENEMY:explosion_splash_factor({ x = 0, y = 0 }, -1), 0.0, "negative radius excludes the centre cell")
+approx(ENEMY:explosion_splash_factor({ x = 1, y = 0 }, -1), 1.0, "negative radius -1 includes the adjacent ring")
+approx(ENEMY:explosion_splash_factor({ x = 2, y = 0 }, -2), 0.5, "negative radius -2 uses abs(radius) falloff")
+approx(ENEMY:explosion_splash_factor({ x = 2, y = 0 }, 0), 0.0, "zero explosion radius has no area")
+-- Native splash_mod scales the factor; target evasion rolls halves it.
+approx(ENEMY:explosion_target_factor({ x = 2, y = 0 }, 2, 0.5), 0.25,
+    "splash_mod 0.5 multiplies the geometric factor")
+approx(ENEMY:explosion_evasion_chance(0), 0.0, "zero evasion has no explosion evasion chance")
+approx(ENEMY:explosion_evasion_chance(50), 0.5, "evasion 50 gives a 50% explosion half-damage roll")
+approx(ENEMY:explosion_evasion_chance(150), 1.0, "explosion evasion chance clamps at one")
 
--- Scripted mortar firing integrates stored target coordinates with explosion splash geometry.
+-- Scripted mortar uses splash_mod and effective evasion as probability branches.
+reset_player()
+player.attributes.splash_mod = 0.5
+player.attributes.evasion = 50
+ENEMY:initialize()
+local factor_mortar = make_weapon("mortar", "mortar", {
+    damage = 25, explosion = 2, min_distance = 2, opt_distance = 2, max_distance = 9,
+}, "explosives", "slash")
+local factor_enemy = make_enemy(2, { factor_mortar }, {}, { group = "demon", melee = 0, do_attack = "do_mortar_attack" })
+factor_enemy.data.ai.mortar = { x = 2, y = 0 }
+local factor_result = ENEMY:analyze(factor_enemy)
+approx(factor_result.splash_factor, 0.5, "direct-hit centre factor 1 * splash_mod 0.5 = 0.5")
+approx(factor_result.splash_factor_evaded, 0.25, "evaded explosion factor is halved again")
+approx(factor_result.explosion_evasion_chance, 0.5, "evasion chance is recorded for the outcome distribution")
+assert(factor_result.damage == 12, "legacy damage field keeps the full-factor worst case (25 * 0.5 truncated)")
+assert(#factor_result.outcomes == 2, "evasion creates full and halved explosion outcomes")
+assert(factor_result.outcomes[1].damage == 6, "evaded explosion branch deals truncated 25 * 0.25 = 6")
+approx(factor_result.outcomes[1].chance, 0.5, "halved branch probability matches evasion chance")
+assert(factor_result.outcomes[2].damage == 12, "full explosion branch deals truncated 25 * 0.5 = 12")
+approx(factor_result.outcomes[2].chance, 0.5, "full branch probability is 1 - evasion chance")
+reset_player()
+ENEMY:initialize()
+
+-- Scripted mortar firing conservatively assumes a direct hit at the blast centre.
 reset_player()
 local explosive_mortar_weapon = make_weapon("mortar", "mortar", {
     damage = 25, explosion = 1, min_distance = 2, opt_distance = 2, max_distance = 9,
@@ -732,9 +813,9 @@ assert(explosive_hit.chance_to_hit == 100 and explosive_hit.damage == 25,
     "radius-1 mortar splash applies full composed damage")
 explosive_enemy.data.ai.mortar = { x = 2, y = 0 }
 local explosive_out = ENEMY:analyze(explosive_enemy)
-approx(explosive_out.splash_factor, 0.0, "out-of-radius mortar target misses the player")
-assert(explosive_out.chance_to_hit == 0 and explosive_out.damage == 0,
-    "out-of-radius explosion contributes no hit damage")
+approx(explosive_out.splash_factor, 1.0, "direct-hit assumption ignores stored target offset")
+assert(explosive_out.chance_to_hit == 100 and explosive_out.damage == 25,
+    "mortar firing conservatively assumes direct hit at full damage")
 
 local big_explosive_weapon = make_weapon("mortar", "mortar", {
     damage = 25, explosion = 2, min_distance = 2, opt_distance = 2, max_distance = 9,
@@ -742,8 +823,8 @@ local big_explosive_weapon = make_weapon("mortar", "mortar", {
 local big_explosive_enemy = make_enemy(2, { big_explosive_weapon }, {}, { group = "demon", melee = 0, do_attack = "do_mortar_attack" })
 big_explosive_enemy.data.ai.mortar = { x = 2, y = 0 }
 local big_explosive_hit = ENEMY:analyze(big_explosive_enemy)
-approx(big_explosive_hit.splash_factor, 0.5, "radius-2 mortar at distance 2 uses half splash factor")
-assert(big_explosive_hit.damage == 12, "splash factor scales composed damage with truncation")
+approx(big_explosive_hit.splash_factor, 1.0, "radius-2 mortar assumes direct hit at the blast centre")
+assert(big_explosive_hit.damage == 25, "direct-hit explosion keeps full composed damage")
 
 -- Tank/cboss do_attack fires the auto child; mortar volleys happen in the bulwarked state.
 reset_player()
@@ -820,6 +901,38 @@ assert(boss_mortar_fire.pattern == "boss_mortar" and boss_mortar_fire.shots == 2
 assert(boss_mortar_fire.damage == 25 and boss_mortar_fire.splash_factor == 1,
     "boss mortar explosion radius 1 splashes adjacent target cell")
 level.can_see_entity = nil
+
+-- Deployed boss at distance 1 also fires boss_stomp as an extra approximate attack.
+reset_player()
+ENEMY:initialize()
+local deployed_boss = make_enemy(1, { boss_auto_weapon }, { accuracy = 20 }, {
+    group = "exalted", melee = 0, do_attack = "boss_s2_attack", tick = 1, deploying = -1,
+    state = "boss_s2_attack",
+})
+deployed_boss.children.boss_auto_weapon = boss_auto_weapon
+local deployed_data = ENEMY:analyze(deployed_boss)
+assert(deployed_data.pattern == "boss" and not deployed_data.scripted_wait,
+    "deployed boss still resolves its main scripted attack")
+assert(#deployed_data.extra_attacks == 1, "deployed adjacent boss adds one boss_stomp extra attack")
+local stomp_data = deployed_data.extra_attacks[1]
+assert(stomp_data.pattern == "boss_stomp" and stomp_data.approximate and not stomp_data.unsupported,
+    "boss_stomp is included as an approximate extra attack")
+assert(stomp_data.chance_to_hit == 100 and stomp_data.damage == 100 and stomp_data.splash_factor == 1,
+    "adjacent boss_stomp uses full 100 damage from the negative-radius ring")
+ANALYZER.enemies = { deployed_data }
+ANALYZER.chances = {}
+ANALYZER.armor_state = nil
+ANALYZER:create_chances()
+assert(#ANALYZER.chances == deployed_data.shots + 1,
+    "analyzer chances include the extra boss_stomp attack after the main attack")
+
+local far_boss = make_enemy(2, { boss_auto_weapon }, { accuracy = 20 }, {
+    group = "exalted", melee = 0, do_attack = "boss_s2_attack", tick = 1, deploying = -1,
+    state = "boss_s2_attack",
+})
+far_boss.children.boss_auto_weapon = boss_auto_weapon
+assert(#ENEMY:analyze(far_boss).extra_attacks == 0,
+    "deployed boss at distance 2 does not add boss_stomp")
 
 reset_player()
 current_cover = 0
