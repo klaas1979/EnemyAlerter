@@ -1,7 +1,7 @@
 # LLP 0000: Enemy Alerter
 
 **Type:** Explainer
-**Status:** Draft
+**Status:** Active
 **Systems:** Enemy Alerter, Jupiter Hell mod
 **Role:** Root
 **Author:** Klaas Reineke
@@ -17,6 +17,7 @@ This is the project entry point. It records confirmed constraints and maps the m
 
 - **[confirmed] (Klaas Reineke, 2026-12-25)** The JoviSec PDA map and action-log integration, sharing a single player trait slot, is a project requirement and must not be removed as a simplification. The repository README and Workshop description identify this integration.
 - **[confirmed] (Klaas Reineke, 2026-12-25)** The enemy-information calculation should aim for correctness. Treat accuracy as an objective to validate, not as a claim that the current implementation is exact; the existing Workshop description disclaims guaranteed correctness and the source lists calculation gaps.
+- **[confirmed] (Klaas Reineke, 2026-12-26)** Enemy information is an advisory estimate derived from known enemy data, not a complete cheat or a promise of exact knowledge. In particular, the plugin must not pretend to know hidden enemy-action order; unresolved order and model assumptions remain explicit.
 - **[confirmed] (Klaas Reineke, 2026-12-25)** The rushing warning and the warnings for movement into flames and toxic clouds remain independently configurable. The current implementation has separate configuration values for these behaviors.
 - **[confirmed] (Klaas Reineke, 2026-12-25)** Do not leave an Enemy Alerter alert open while opening or activating other relevant game UI (including terminal, station, or item-use UI). The `ui.terminal`/`ui.confirm` guard is considered to have fixed the reported freeze because it has not recurred; if it returns, the maintainer will reopen the issue. This is maintainer-reported experience, not a test result.
 - **[confirmed] (Klaas Reineke, 2026-12-25)** The intended compatibility target is the current Jupiter Hell version. This is a moving target; distinguish the target version from actual evidence and do not claim game-runtime behavior was tested based only on repository tests.
@@ -37,7 +38,7 @@ This is the project entry point. It records confirmed constraints and maps the m
 
 ## Compatibility and validation
 
-The investigation baseline is Jupiter Hell 1.9d (public build `24355450`): the installed `jh_mac` binary logs `Jupiter Hell 1.9d`, and the Steam public branch metadata reports build `24355450`. The available source identifies an Enemy Alerter/HellOS v0.18 UI string; the maintainer confirms the published Workshop version is 0.18. Those are mod-version observations, not a claim of tested game compatibility. The project uses repository-internal tests only and does not plan an in-game test suite.
+The project uses repository-internal tests only and does not plan a game-runtime test suite. The locally installed game build recorded below is a dated static-investigation baseline, not a verified compatibility target; internal tests do not establish game-runtime correctness.
 
 - **[observed]** The locally installed Steam manifest for App 811320 reports public build ID `24355450`, last updated 2026-09-29; Steam's current public branch metadata also reports build `24355450`. The installed `jh_mac` binary logs version `1.9d` (earlier notes derived `1.9c` from a patch announcement rather than from the binary). Readable Lua game data is present in the local installation. This is the available investigation baseline.
 
@@ -64,10 +65,9 @@ Current code annotations link the main implementation paths to their feature con
 
 ## Open questions
 
-- Which exact Jupiter Hell release is the first verified compatibility target?
 - Which additional repository-internal fixtures or reference vectors would most improve confidence in the enemy hit/damage estimates?
 - Are the local installation and Workshop publishing scripts intended to become portable, or should they remain maintainer-local helpers?
 
 ## Adoption status
 
-The root explainer and two subsystem specifications are working drafts. The specifications distinguish confirmed requirements from observed implementation details that still need maintainer confirmation. `foundation/` remains empty. Review the contracts and open questions before treating them as stable constraints; add code references only when a change concretely implements or tests a section.
+The root explainer, main feature contracts, and Workshop release workflow are Active and linked from `foundation/`. Threat calculation research and the detailed threat-model specification remain Drafts in `current/` while model assumptions and approximations continue to evolve. `current/` excludes resolved issues; LLP 0001 remains in the permanent corpus and is linked above so it can be reopened if the freeze recurs.
